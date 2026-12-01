@@ -2866,3 +2866,34 @@ button.bi-faixa-item { background: none; border: 0; font: inherit; color: inheri
 .chamado-historico li.resolveu > span:first-child { color: var(--favoravel); }
 .portal-sem { max-width: 680px; }
 .portal-sem h2 { margin-top: 0; }
+
+/* Fase 4: financeiro mais direto e relatórios. */
+.fin-faixa { margin-bottom: 14px; }
+.bi-faixa-item.ativo { background: var(--verde-tinta); }
+button.bi-faixa-item:hover { background: var(--verde-tinta); }
+.fin-grupo td { background: var(--neutro-fundo); font-size: .76rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--grafite); padding-top: 7px; padding-bottom: 7px; }
+.btn-baixa { padding: 4px 10px; font-size: .82rem; white-space: nowrap; }
+.tabela-dre td:first-child { white-space: nowrap; }
+.tabela-dre .dre-total td { font-weight: 600; border-top: 1px solid var(--linha-forte); }
+.rel-sub { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--grafite); margin: 12px 0 6px; }
+.rel-barras { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rel-barras li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(60px, 1fr) 128px; gap: 10px; align-items: center; }
+.rel-barras li > b { text-align: right; }
+.rel-barras.com-det li { grid-template-columns: minmax(0, 1.3fr) minmax(60px, 1fr) 128px 150px; }
+.rel-barras.com-det li > span:last-child { text-align: right; }
+.rel-barras li > a, .rel-barras li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rel-barra { height: 8px; border-radius: 99px; background: var(--neutro-fundo); overflow: hidden; }
+.rel-barra span { display: block; height: 100%; background: var(--verde); border-radius: 99px; }
+.rel-barra.saida span { background: #b9805a; }
+.rel-idade { margin-bottom: 16px; }
+.rel-idade:last-child { margin-bottom: 0; }
+.rel-idade-barra { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--neutro-fundo); margin: 8px 0; }
+.rel-idade-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .9rem; }
+.rel-idade-lista li { display: flex; align-items: center; gap: 6px; }
+.ponto { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.f-a_vencer { background: var(--verde); }
+.f-d1_30 { background: #d9b44a; }
+.f-d31_60 { background: #d98a3d; }
+.f-d61_90 { background: #c5603a; }
+.f-d90 { background: var(--desfavoravel); }
+@media print { .relatorio-fin .card { break-inside: avoid; box-shadow: none; } .sem-impressao { display: none !important; } }

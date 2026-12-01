@@ -56,7 +56,7 @@ export function ObrasEmAndamento() {
 export function ProximosVencimentos() {
   const h = hoje();
   const ate = somarDias(h, 15);
-  const { dados } = useConsulta(async () => ok(await supabase.from('v_parcela').select('*').in('situacao', ['aberta', 'parcial']).eq('cancelado', false).lte('vencimento', ate).order('vencimento').limit(40)) as VParcela[], [ate]);
+  const { dados } = useConsulta(async () => ok(await supabase.from('v_parcela').select('*').in('situacao', ['aberta', 'parcial', 'vencida']).eq('cancelado', false).lte('vencimento', ate).order('vencimento').limit(40)) as VParcela[], [ate]);
   if (!dados) return <div className="card"><h2>Próximos 15 dias</h2><p className="muted small">Carregando…</p></div>;
   const rec = dados.filter((p) => p.tipo === 'receber');
   const pag = dados.filter((p) => p.tipo === 'pagar');
