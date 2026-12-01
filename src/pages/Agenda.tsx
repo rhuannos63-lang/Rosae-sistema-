@@ -7,7 +7,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { supabase, mensagemErro } from '../lib/supabase';
 import { ok, useConsulta } from '../lib/consulta';
 import { useAuth } from '../auth/AuthProvider';
-import { Topo } from '../components/Layout';
+import { Topo, abrirAgendaEmJanela } from '../components/Layout';
 import { Carregando, Erro, Modal, useToast } from '../components/ui';
 import { Icone } from '../components/Icone';
 import { AvisosAparelho } from '../components/AvisosAparelho';
@@ -15,7 +15,7 @@ import { formatar } from '../core/dinheiro';
 import { formatarData, hoje as hojeSP, nomeMes, somarDias, somarMeses } from '../core/datas';
 import {
   CATEGORIAS, DIAS_CABECALHO, FONTES, GRUPOS, LEMBRETES, REPETIR, dataPorExtenso, diasEntre, eventosDoDia, faixasDaSemana, gradeDoMes, grupoDe,
-  mesmoMes, minutos, moverPara, nomeDiaCurto, nomeDiaLongo, ordenar, resumoDoDia, rotuloHora, rotuloPeriodo, semana, tituloSemana,
+  horasDoPeriodo, mesmoMes, minutos, moverPara, nomeDiaCurto, nomeDiaLongo, ordenar, resumoDoDia, rotuloHora, rotuloPeriodo, semana, tituloSemana,
   type Categoria, type Evento, type Grupo, type Repetir, type Tarefa,
 } from '../core/agenda';
 import {
@@ -117,6 +117,7 @@ export function Agenda() {
   return (
     <>
       <Topo titulo="Agenda" sub="Tarefas, etapas das obras e vencimentos num lugar só.">
+        {params.get('janela') !== '1' && <button className="btn-secundario" onClick={() => abrirAgendaEmJanela(`/agenda?vista=${vista}&data=${ref}`)} title="Abre a agenda numa janela à parte, para deixar ao lado do sistema"><Icone nome="link" /> Abrir em janela</button>}
         <button className="btn-secundario" onClick={() => setConfig(true)}><Icone nome="sino" /> Avisos e encaixe</button>
         <button className="btn-primario" onClick={() => setForm({ data: vista === 'lista' ? h : ref })}><Icone nome="mais" /> Nova tarefa</button>
       </Topo>
@@ -171,6 +172,7 @@ export function Agenda() {
               </div>
             </div>
           )}
+          <HorasPeriodo eventos={eventos} de={de} ate={ate} titulo={vista === 'dia' ? 'Horas do dia' : vista === 'semana' ? 'Horas da semana' : vista === 'mes' ? 'Horas do mês' : 'Horas dos próximos 30 dias'} abrir={(id) => { const e = todos.find((x) => `${x.fonte}:${x.ref}` === id); if (e) setAberto(e); }} />
           {fila.dados && <FilaTrabalhos fila={fila.dados} />}
         </aside>
       </div>
@@ -416,6 +418,37 @@ function ResumoHoje({ hoje, eventos, atrasados, irHoje }: { hoje: string; evento
       {prox.map((e) => <span key={e.id} className={`ag-hoje-item c-${e.cor}`}><span className="ag-bolinha" />{e.hora && <b className="num">{e.hora}</b>}{e.titulo}</span>)}
       {prox.length === 0 && <span className="muted small">Nada pendente para hoje.</span>}
     </button>
+  );
+}
+
+const CHAVE_JORNADA = 'rosae.agenda.jornada';
+/** Horas de cada serviço/tarefa no período e a carga sobre a jornada (dias úteis × horas por dia). */
+function HorasPeriodo({ eventos, de, ate, titulo, abrir }: { eventos: Evento[]; de: string; ate: string; titulo: string; abrir: (chave: string) => void }) {
+  const [jornada, setJornada] = useState(() => Number(localStorage.getItem(CHAVE_JORNADA)) || 8);
+  const r = useMemo(() => horasDoPeriodo(eventos, de, ate, jornada), [eventos, de, ate, jornada]);
+  const carga = r.capacidade ? Math.round((r.total / r.capacidade) * 100) : 0;
+  const h = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1).replace('.', ',')} h`;
+  return (
+    <div className="card ag-card">
+      <h3 className="ag-card-titulo"><Icone nome="relogio" /> {titulo}</h3>
+      <div className="ag-horas-total">
+        <span><b className="num">{h(r.total)}</b> <small className="muted">planejadas de {h(r.capacidade)} úteis</small></span>
+        <span className={`selo ${carga > 100 ? 'erro' : carga > 80 ? 'alerta' : 'ok'}`}>{carga}%</span>
+      </div>
+      <div className="ag-horas-barra"><span style={{ width: `${Math.min(100, carga)}%` }} className={carga > 100 ? 'acima' : ''} /></div>
+      {r.itens.length === 0 ? <p className="muted small" style={{ margin: '8px 0 0' }}>Nada com horas neste período. Tarefas com hora de início e fim, trabalhos reservados e etapas de obra entram aqui.</p> : (
+        <div className="ag-lista-mini" style={{ marginTop: 8 }}>
+          {r.itens.slice(0, 8).map((i) => (
+            <button key={i.chave} type="button" className={`ag-mini-texto c-${i.cor}`} onClick={() => abrir(i.chave)}>
+              <span className="ag-bolinha" /><span className="ag-horas-nome"><b>{i.titulo}</b><small className="muted">{i.dias} dia(s) útil(eis)</small></span><b className="num ag-horas-valor">{h(i.horas)}</b>
+            </button>
+          ))}
+        </div>
+      )}
+      <label className="small muted ag-jornada">Jornada por dia útil
+        <input type="number" min={1} max={16} step={0.5} value={jornada} onChange={(e) => { const v = Number(e.target.value) || 8; setJornada(v); localStorage.setItem(CHAVE_JORNADA, String(v)); }} /> h
+      </label>
+    </div>
   );
 }
 

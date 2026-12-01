@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { esquecerConsultas } from '../lib/consulta';
 import { supabase } from '../lib/supabase';
 import type { Usuario } from '../lib/tipos';
 import { aoMudarAparencia, definirAparencia, normalizar } from '../lib/aparencia';
@@ -85,6 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Saída por inatividade: sem uso pelo tempo escolhido (Configurações › Dados e segurança),
   // a sessão é encerrada. Vale também ao reabrir o aplicativo no dia seguinte.
   const logado = Boolean(sessao);
+  // Saiu (ou caiu a sessão): nada do que estava na memória das telas fica para a próxima pessoa.
+  useEffect(() => { if (!logado) esquecerConsultas(); }, [logado]);
   useEffect(() => {
     if (!logado) return;
     const conferir = () => {

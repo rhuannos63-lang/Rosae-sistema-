@@ -4,6 +4,7 @@ import { Icone } from './Icone';
 import { useAuth } from '../auth/AuthProvider';
 import { BuscaRapida, useBuscaRapida } from './BuscaRapida';
 import { ComoFunciona } from './ComoFunciona';
+import { CentralAvisos } from './CentralAvisos';
 import { useAparencia, type Modo } from '../lib/aparencia';
 import { abaAtual, departamentosVisiveis, localizar, type Departamento } from '../core/departamentos';
 
@@ -123,8 +124,18 @@ function Trilha({ deps }: { deps: Departamento[] }) {
   );
 }
 
+/** Abre a agenda numa janela própria do navegador (fica ao lado do sistema). */
+export function abrirAgendaEmJanela(caminho = '/agenda') {
+  const url = `${caminho}${caminho.includes('?') ? '&' : '?'}janela=1`;
+  const w = window.open(url, 'rosae-agenda', 'popup=yes,width=1280,height=860');
+  if (!w) window.location.href = url;
+  else w.focus();
+}
+
 export function Layout() {
   const { usuario, sair } = useAuth();
+  const emJanela = new URLSearchParams(useLocation().search).get('janela') === '1';
+  const equipeAdm = usuario?.papel === 'administrador' || usuario?.papel === 'administrativo';
   const deps = useDepartamentos();
   const local = useLocation();
   const [busca, setBusca] = useBuscaRapida();
@@ -137,6 +148,14 @@ export function Layout() {
   // Barra de baixo do celular: Início, até 3 departamentos e "Mais".
   const barra = deps.filter((d) => d.id !== 'empresa').slice(0, 3);
   const naBarra = (id: string) => atual?.dep.id === id;
+  // Janela à parte (agenda aberta ao lado): só o conteúdo, sem menu.
+  if (emJanela) {
+    return (
+      <div className="shell-janela">
+        <main className="main"><div className="pagina"><Outlet /></div></main>
+      </div>
+    );
+  }
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -144,6 +163,12 @@ export function Layout() {
         <button type="button" className="busca-atalho" onClick={() => setBusca(true)}>
           <Icone nome="busca" /> Buscar… <kbd>{ehMac ? '⌘' : 'Ctrl'} K</kbd>
         </button>
+        <div className="atalhos-lateral">
+          {equipeAdm && <CentralAvisos />}
+          <button type="button" className="central-botao" onClick={() => abrirAgendaEmJanela()} title="Abrir a agenda numa janela à parte">
+            <Icone nome="calendario" /><span className="central-rotulo">Agenda</span><Icone nome="link" />
+          </button>
+        </div>
         <MenuDepartamentos deps={deps} />
         <div className="rodape">
           <span className="avatar" aria-hidden="true">{iniciais(usuario?.nome)}</span>
@@ -160,6 +185,8 @@ export function Layout() {
           <Link to="/" className="logo" aria-label="Início"><Logo tipo="nome" /></Link>
           <div className="row" style={{ gap: 2 }}>
             <button onClick={() => setBusca(true)} aria-label="Buscar"><Icone nome="busca" /></button>
+            <Link to="/agenda" className="botao-icone" aria-label="Agenda"><Icone nome="calendario" /></Link>
+            {equipeAdm && <CentralAvisos classe="no-topo" />}
             <BotaoTema />
             <Link to="/aparencia" className="botao-icone" aria-label="Aparência"><Icone nome="paleta" /></Link>
             <span className="avatar avatar-mini" aria-label={usuario?.nome} title={usuario?.nome}>{iniciais(usuario?.nome)}</span>
