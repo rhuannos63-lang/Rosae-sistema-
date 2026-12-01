@@ -2823,3 +2823,13 @@ td .ed-mais { margin: 0 0 0 .6em; padding: .1em .6em; }
 .ag-horas-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
 .ag-horas-nome small { display: block; }
 .ag-horas-valor { flex: none; margin-left: 8px; }
+.checkup { border: 1px solid var(--linha); background: var(--superficie-2); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+.checkup.completo { background: var(--ok-fundo); border-color: transparent; color: var(--ok-texto); }
+.checkup-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.88rem; }
+.checkup-cab b { display: inline-flex; align-items: center; gap: 6px; }
+.checkup-barra { height: 5px; border-radius: 3px; background: var(--trilho); overflow: hidden; }
+.checkup-barra span { display: block; height: 100%; background: var(--verde); }
+.checkup-falta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.checkup-falta .chip-link { font-size: 0.78rem; padding: 3px 9px; }
+.prazo-sugerido { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 12px; border-radius: 10px; background: var(--verde-tinta); margin-bottom: 12px; font-size: 0.88rem; }
+.prazo-sugerido.meu { background: var(--info-fundo); }

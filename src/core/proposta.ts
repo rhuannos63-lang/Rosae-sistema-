@@ -74,6 +74,8 @@ export type Conteudo = {
   opcoes?: OpcaoProposta[];
   condicao_especial?: string;
   prazo_total_dias?: number | null;
+  /** Prazo que o sistema sugeriu (quando o Rhuann escreve o próprio). */
+  prazo_sugerido_dias?: number | null;
   // Data prevista para começar (AAAA-MM-DD). Com ela, o cronograma mostra as datas de cada etapa e da entrega.
   data_inicio?: string | null;
   // Selos da capa e condições gerais: começam com a sugestão do sistema e podem ser editados, incluídos ou tirados.

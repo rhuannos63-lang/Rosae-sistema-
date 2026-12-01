@@ -7,7 +7,7 @@ import { formatar } from '../core/dinheiro';
 import { CampoValor } from './ui';
 import type { ValoresManuais } from '../core/proposta';
 import {
-  CAMPOS_GERAIS, DEFINICOES, gerarOrcamentoServicos, respostasPadrao, TIPOS, usaCondicoes,
+  CAMPOS_GERAIS, conferencia, DEFINICOES, gerarOrcamentoServicos, respostasPadrao, TIPOS, usaCondicoes,
   type Campo, type Contexto, type Orcamento, type Pacote, type Respostas, type Servico, type TipoServico,
 } from '../core/orcamento';
 import { codigosDe, CONDICAO_OCUPADO } from '../core/condicoes';
@@ -122,8 +122,9 @@ export function OrcamentoGerador({ estado, setEstado, precos, contexto, podeFina
                     {varios && <button type="button" className="btn-link small" onClick={() => setEstado(alternarServico(estado, sv.tipo))}>Tirar da proposta</button>}
                   </div>
                 </div>
+                <CheckUp tipo={sv.tipo} respostas={sv.respostas} k={k} />
                 <div className="grid grid-2">
-                  {DEFINICOES[sv.tipo].campos.filter((c) => !c.se || c.se(sv.respostas)).map((c) => <CampoGerador key={c.id} c={c} valor={sv.respostas[c.id]} aoMudar={(v) => set(k, c.id, v)} />)}
+                  {DEFINICOES[sv.tipo].campos.filter((c) => !c.se || c.se(sv.respostas)).map((c) => <div key={c.id} id={`campo-${k}-${c.id}`} className="campo-ancora"><CampoGerador c={c} valor={sv.respostas[c.id]} aoMudar={(v) => set(k, c.id, v)} /></div>)}
                 </div>
               </div>
             ))}
@@ -131,6 +132,14 @@ export function OrcamentoGerador({ estado, setEstado, precos, contexto, podeFina
               <div className="card-titulo">
                 <div><h2>Prazo, deslocamento e pagamento</h2><div className="sub">{varios ? 'Valem para a proposta inteira.' : 'Condições da proposta.'}</div></div>
               </div>
+              {orc.conteudo.prazo_sugerido_dias ? (
+                <div className={`prazo-sugerido${respostas.prazo_dias ? ' meu' : ''}`}>
+                  <Icone nome="relogio" />
+                  <span>Prazo sugerido: <b>{orc.conteudo.prazo_sugerido_dias} dias</b>{respostas.urgencia ? ' (já com urgência)' : ''}
+                    {respostas.prazo_dias ? <> · usando o seu: <b>{orc.conteudo.prazo_total_dias} dias</b></> : '. Para usar outro, escreva em "Seu prazo".'}</span>
+                  {respostas.prazo_dias ? <button type="button" className="btn-link small" onClick={() => set(0, 'prazo_dias', null)}>Voltar ao sugerido</button> : null}
+                </div>
+              ) : null}
               <div className="grid grid-2">
                 {CAMPOS_GERAIS.filter((c) => !c.se || c.se(respostas)).map((c) => <CampoGerador key={c.id} c={c} valor={respostas[c.id]} aoMudar={(v) => set(0, c.id, v)} />)}
               </div>
@@ -264,7 +273,7 @@ function CampoGerador({ c, valor, aoMudar }: { c: Campo; valor: Respostas[string
         <span className="campo-rotulo">{rotulo}</span>
         <div className="segmentado" role="radiogroup" aria-label={c.rotulo}>
           <button type="button" className={valor === true ? 'ativo' : ''} onClick={() => aoMudar(true)}>Sim</button>
-          <button type="button" className={valor !== true ? 'ativo' : ''} onClick={() => aoMudar(false)}>Não</button>
+          <button type="button" className={valor === false ? 'ativo' : ''} onClick={() => aoMudar(false)}>Não</button>
         </div>
       </div>
     );
@@ -283,7 +292,8 @@ function CampoGerador({ c, valor, aoMudar }: { c: Campo; valor: Respostas[string
   return (
     <label className="campo">
       {rotulo}
-      <select value={String(valor ?? '')} onChange={(e) => aoMudar(e.target.value)}>
+      <select value={String(valor ?? '')} onChange={(e) => aoMudar(e.target.value || null)}>
+        {(valor === null || valor === undefined || valor === '') && <option value="">Escolha…</option>}
         {c.opcoes.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}{o.descricao ? ` · ${o.descricao}` : ''}</option>)}
       </select>
     </label>
@@ -305,4 +315,29 @@ export function CampoNumero({ valor, aoMudar, invalido }: { valor: number | null
   useEffect(() => { if (lerNumero(texto) !== valor) setTexto(mostrarNumero(valor)); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valor]);
   return <input inputMode="decimal" value={texto} aria-invalid={invalido || undefined} onChange={(e) => { setTexto(e.target.value); aoMudar(lerNumero(e.target.value)); }} />;
+}
+
+/** Check-up antes do orçamento: quantas perguntas importantes já foram confirmadas e quais faltam. */
+function CheckUp({ tipo, respostas, k }: { tipo: Parameters<typeof conferencia>[0]; respostas: Parameters<typeof conferencia>[1]; k: number }) {
+  const c = conferencia(tipo, respostas);
+  if (!c.total) return null;
+  const falta = c.itens.filter((i) => !i.ok);
+  const pct = Math.round((c.respondidas / c.total) * 100);
+  return (
+    <div className={`checkup${falta.length ? '' : ' completo'}`}>
+      <div className="checkup-cab">
+        <b><Icone nome={falta.length ? 'lista' : 'check'} /> Check-up antes do orçamento</b>
+        <span className="num">{c.respondidas} de {c.total} confirmadas</span>
+      </div>
+      <div className="checkup-barra"><span style={{ width: `${pct}%` }} /></div>
+      {falta.length > 0 ? (
+        <div className="checkup-falta">
+          <span className="muted small">Confirme com o cliente:</span>
+          {falta.map((i) => (
+            <button key={i.id} type="button" className="chip-link" onClick={() => document.getElementById(`campo-${k}-${i.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>{i.rotulo}</button>
+          ))}
+        </div>
+      ) : <span className="small">Tudo confirmado: o orçamento sai com as informações reais do cliente.</span>}
+    </div>
+  );
 }

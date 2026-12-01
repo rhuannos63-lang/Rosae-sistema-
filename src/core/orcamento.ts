@@ -94,10 +94,18 @@ function dividirDias(total: number, pesos: number[]): number[] {
   return ratear(t, pesos.map((x) => Math.max(0.0001, x))).map((d) => Math.max(1, d));
 }
 
+/** Prazo escolhido pelo Rhuann: redistribui as etapas na mesma proporção do sugerido. */
+function aplicarPrazo(etapas: Etapa[], prazo: number): Etapa[] {
+  if (!(prazo > 0) || !etapas.length) return etapas;
+  const dias = dividirDias(prazo, etapas.map((e) => e.prazo_dias ?? 1));
+  return etapas.map((e, i) => ({ ...e, prazo_dias: dias[i] }));
+}
+
 // Perguntas comuns a todos os tipos.
 const CAMPOS_COMUNS: Campo[] = [
   { id: 'distancia_km', rotulo: 'Distância até o local', tipo: 'numero', unidade: 'km (ida)', ajuda: 'Usada para calcular os deslocamentos das visitas. Deixe 0 se for perto.' },
   { id: 'urgencia', rotulo: 'Cliente precisa com urgência?', tipo: 'sim_nao', ajuda: 'Reduz o prazo em cerca de 25% e acrescenta a taxa de prioridade de agenda.' },
+  { id: 'prazo_dias', rotulo: 'Seu prazo', tipo: 'numero', unidade: 'dias', ajuda: 'O sistema sugere um prazo. Para usar o seu, escreva aqui: as etapas se ajustam a ele.' },
   {
     id: 'pagamento', rotulo: 'Forma de pagamento', tipo: 'escolha', opcoes: [
       { valor: 'metade', rotulo: '50% no aceite + 50% na entrega' },
@@ -152,6 +160,22 @@ const projeto: Definicao = {
         { valor: 'alta', rotulo: 'Alta', descricao: 'Grandes vãos, transições, arquitetura recortada' },
       ],
     },
+    { id: 'unidades', rotulo: 'Quantas unidades (apartamentos/salas)', tipo: 'numero', unidade: 'un', min: 1, se: (r) => r.uso === 'multifamiliar' || r.uso === 'comercial' },
+    {
+      id: 'escada', rotulo: 'Escada', tipo: 'escolha', opcoes: [
+        { valor: 'nenhuma', rotulo: 'Não tem' }, { valor: 'reta', rotulo: 'Reta (um lance)' },
+        { valor: 'l_u', rotulo: 'Em L ou U (com patamar)' }, { valor: 'especial', rotulo: 'Helicoidal, em balanço ou escultural' },
+      ],
+    },
+    {
+      id: 'fundacao', rotulo: 'Fundação prevista', tipo: 'escolha', opcoes: [
+        { valor: 'definir', rotulo: 'A definir pela sondagem' }, { valor: 'rasa', rotulo: 'Rasa (sapatas, radier)' }, { valor: 'profunda', rotulo: 'Profunda (estacas, tubulões)' },
+      ],
+    },
+    { id: 'vao_max', rotulo: 'Maior vão livre', tipo: 'numero', unidade: 'm', ajuda: 'Acima de 8 m a estrutura pede mais cálculo (vigas altas, protensão ou metálica).' },
+    { id: 'balanco', rotulo: 'Tem balanço (varanda, marquise sem pilar)?', tipo: 'sim_nao' },
+    { id: 'reservatorio', rotulo: 'Caixa d’água elevada sobre a laje?', tipo: 'sim_nao' },
+    { id: 'declive', rotulo: 'Terreno em declive ou com desnível?', tipo: 'sim_nao' },
     { id: 'piscina', rotulo: 'Tem piscina?', tipo: 'sim_nao' },
     { id: 'contencao', rotulo: 'Tem subsolo ou muro de contenção?', tipo: 'sim_nao' },
     { id: 'sondagem', rotulo: 'Já existe sondagem do solo?', tipo: 'sim_nao' },
@@ -167,6 +191,10 @@ const projeto: Definicao = {
     { id: 'fator_misto', rotulo: 'Fator sistema misto', unidade: 'x', padrao: 1.3 },
     { id: 'pav_extra_pct', rotulo: 'Acréscimo por pavimento acima de 2', unidade: '%', padrao: 5 },
     { id: 'piscina', rotulo: 'Estrutura da piscina', unidade: 'R$', padrao: 1800 },
+    { id: 'escada', rotulo: 'Escada reta (L/U = 1,5×; especial = 2,5×)', unidade: 'R$', padrao: 600 },
+    { id: 'fundacao_profunda_pct', rotulo: 'Acréscimo por fundação profunda', unidade: '%', padrao: 8 },
+    { id: 'vao_grande_pct', rotulo: 'Acréscimo por vão acima de 8 m', unidade: '%', padrao: 10 },
+    { id: 'reservatorio', rotulo: 'Laje/estrutura do reservatório elevado', unidade: 'R$', padrao: 500 },
     { id: 'contencao', rotulo: 'Contenções e subsolo', unidade: 'R$', padrao: 3500 },
     { id: 'compat_pct', rotulo: 'Compatibilização (pacote Completo)', unidade: '%', padrao: 12 },
     { id: 'bim_pct', rotulo: 'Modelo 3D/BIM (pacote Premium)', unidade: '%', padrao: 10 },
@@ -186,7 +214,9 @@ const projeto: Definicao = {
     const fComp = q(p, `fator_${comp}`) || 1;
     const fSis = sistema === 'metalica' ? q(p, 'fator_metalica') : sistema === 'misto' ? q(p, 'fator_misto') : 1;
     const fPav = 1 + (Math.max(0, pav - 2) * q(p, 'pav_extra_pct')) / 100;
-    const bruto = area * q(p, 'preco_m2') * fComp * fSis * fPav;
+    const fFund = s(r, 'fundacao') === 'profunda' ? 1 + q(p, 'fundacao_profunda_pct') / 100 : 1;
+    const fVao = n(r, 'vao_max') > 8 ? 1 + q(p, 'vao_grande_pct') / 100 : 1;
+    const bruto = area * q(p, 'preco_m2') * fComp * fSis * fPav * fFund * fVao;
     const base = arred10(Math.max(q(p, 'minimo'), bruto));
     const horas = Math.round(area * q(p, 'horas_m2') * fComp * fSis * fPav + 6);
     const sistemaTxt = { concreto: 'concreto armado', metalica: 'estrutura metálica', misto: 'concreto armado e estrutura metálica' }[sistema] ?? sistema;
@@ -196,6 +226,12 @@ const projeto: Definicao = {
       valor: base, custo: Math.round(horas * q(p, 'custo_hora') + q(p, 'art')), pacote: 1, principal: true,
       modelo: sistema === 'metalica' ? 'Projeto estrutural em estrutura metálica' : 'Projeto estrutural em concreto armado', quantidade: area, unidade: 'm2',
     }];
+    const escada = s(r, 'escada');
+    if (escada && escada !== 'nenhuma') {
+      const fEsc = escada === 'especial' ? 2.5 : escada === 'l_u' ? 1.5 : 1;
+      linhas.push({ titulo: 'Escada', descricao: `Cálculo e detalhamento da escada ${rotuloDe(projeto.campos, 'escada', escada).toLowerCase()}, com apoios, armação e compatibilização com os pavimentos.`, valor: arred10(q(p, 'escada') * fEsc), custo: Math.round(4 * fEsc * q(p, 'custo_hora')), pacote: 1 });
+    }
+    if (b(r, 'reservatorio')) linhas.push({ titulo: 'Estrutura do reservatório elevado', descricao: 'Laje e apoios da caixa d’água sobre a cobertura, dimensionados para o peso da água cheia.', valor: arred10(q(p, 'reservatorio')), custo: Math.round(3 * q(p, 'custo_hora')), pacote: 1 });
     if (b(r, 'piscina')) linhas.push({ titulo: 'Estrutura da piscina', descricao: 'Dimensionamento e detalhamento das paredes, fundo e apoios da piscina, compatibilizado com a estrutura da edificação.', valor: arred10(q(p, 'piscina')), custo: Math.round(8 * q(p, 'custo_hora')), pacote: 1 });
     if (b(r, 'contencao')) linhas.push({ titulo: 'Contenções e subsolo', descricao: 'Muros de arrimo, cortinas e lajes de subsolo, com verificação de empuxo e drenagem estrutural.', valor: arred10(q(p, 'contencao')), custo: Math.round(16 * q(p, 'custo_hora')), pacote: 1 });
     linhas.push(
@@ -211,6 +247,9 @@ const projeto: Definicao = {
     if (area > 2000) avisos.push('Área acima de 2.000 m²: confira se o preço por m² não deveria ser menor para esse porte.');
     if (!b(r, 'sondagem')) avisos.push('Sem sondagem: a fundação fica com premissa. Indique o laboratório ao cliente.');
     if (!b(r, 'arquitetura_ok')) avisos.push('Arquitetura ainda em desenvolvimento: risco de retrabalho. Mantenha a premissa de congelamento.');
+    if (b(r, 'balanco')) avisos.push('Tem balanço: confirme o comprimento com o cliente. Balanço acima de 2 m pede complexidade média ou alta.');
+    if (b(r, 'declive')) avisos.push('Terreno em desnível: pode exigir contenção ou fundação em níveis. Marque contenção se houver muro de arrimo.');
+    if (n(r, 'vao_max') > 12) avisos.push('Vão acima de 12 m: avalie laje protendida ou estrutura metálica antes de fechar o preço.');
     if (bruto < q(p, 'minimo')) avisos.push(`O cálculo por m² ficou abaixo do mínimo; foi aplicado o valor mínimo de R$ ${fmtN(q(p, 'minimo'))}.`);
     return {
       linhas, visitas: [0, 2, 6], horas, avisos,
@@ -225,6 +264,10 @@ const projeto: Definicao = {
         { rotulo: 'Sistema estrutural', valor: rotuloDe(projeto.campos, 'sistema', sistema) }, { rotulo: 'Uso', valor: rotuloDe(projeto.campos, 'uso', s(r, 'uso', 'residencial')) },
         { rotulo: 'Complexidade', valor: rotuloDe(projeto.campos, 'complexidade', comp) }, { rotulo: 'Piscina', valor: sn(b(r, 'piscina')) },
         { rotulo: 'Subsolo / contenções', valor: sn(b(r, 'contencao')) }, { rotulo: 'Sondagem disponível', valor: sn(b(r, 'sondagem')) },
+        ...(escada ? [{ rotulo: 'Escada', valor: rotuloDe(projeto.campos, 'escada', escada) }] : []),
+        ...(s(r, 'fundacao') ? [{ rotulo: 'Fundação prevista', valor: rotuloDe(projeto.campos, 'fundacao', s(r, 'fundacao')) }] : []),
+        ...(n(r, 'vao_max') > 0 ? [{ rotulo: 'Maior vão livre', valor: `${fmtN(n(r, 'vao_max'), 1)} m` }] : []),
+        ...(n(r, 'unidades') > 0 ? [{ rotulo: 'Unidades', valor: String(n(r, 'unidades')) }] : []),
       ],
       resumo: `Você vai receber o projeto estrutural completo da sua edificação de ${fmtN(area)} m², pronto para orçar e executar: cada pilar, viga, laje e fundação calculado e detalhado, com a lista de aço e concreto e a responsabilidade técnica (ART) do engenheiro. Um projeto bem resolvido evita improviso no canteiro, compras erradas de material e retrabalho.`,
       inclusoes: ['Lançamento estrutural sobre a arquitetura', 'Cálculo e dimensionamento de fundações, pilares, vigas, lajes e escadas', 'Plantas de forma de todos os pavimentos', `Detalhamento de armaduras${sistema !== 'concreto' ? ' e ligações metálicas' : ''}`, 'Quantitativos de aço, concreto e formas', 'Memorial descritivo', 'ART de projeto', 'Uma rodada de ajustes por compatibilização com a arquitetura', 'Esclarecimento de dúvidas da obra sobre o projeto'],
@@ -290,6 +333,17 @@ const reforco: Definicao = {
         { valor: 'pontual', rotulo: 'Pontual', descricao: 'Poucos elementos, acesso fácil' }, { valor: 'moderada', rotulo: 'Moderada', descricao: 'Vários elementos ou aumento de carga' }, { valor: 'extensa', rotulo: 'Extensa', descricao: 'Reforço global ou escoramento complexo' },
       ],
     },
+    {
+      id: 'causa', rotulo: 'Causa provável', tipo: 'escolha', opcoes: [
+        { valor: 'corrosao', rotulo: 'Corrosão da armadura' }, { valor: 'sobrecarga', rotulo: 'Aumento de carga / mudança de uso' },
+        { valor: 'recalque', rotulo: 'Recalque da fundação' }, { valor: 'execucao', rotulo: 'Falha de projeto ou execução' },
+        { valor: 'incendio', rotulo: 'Incêndio ou impacto' }, { valor: 'investigar', rotulo: 'Ainda a investigar' },
+      ],
+    },
+    { id: 'idade', rotulo: 'Idade aproximada da edificação', tipo: 'numero', unidade: 'anos' },
+    { id: 'pavimentos', rotulo: 'Pavimentos da edificação', tipo: 'numero', min: 1 },
+    { id: 'acesso_dificil', rotulo: 'Acesso difícil (altura, espaço apertado, andaime)?', tipo: 'sim_nao' },
+    { id: 'risco', rotulo: 'Há sinal de risco agora (fissura abrindo, ferragem exposta, deformação)?', tipo: 'sim_nao', ajuda: 'Se sim, trate como urgente e oriente o cliente a não carregar a área até a vistoria.' },
     { id: 'laudo', rotulo: 'Já existe laudo ou diagnóstico?', tipo: 'sim_nao' },
     { id: 'escoramento', rotulo: 'Vai precisar de escoramento?', tipo: 'sim_nao' },
     { id: 'ocupado', rotulo: 'Imóvel em uso durante o serviço?', tipo: 'sim_nao' },
@@ -310,6 +364,7 @@ const reforco: Definicao = {
     { id: 'custo_mobilizacao', rotulo: 'Custo de mobilização e proteção', unidade: 'R$', padrao: 1200, custo: true },
     { id: 'bdi', rotulo: 'BDI sobre o custo de execução', unidade: '%', padrao: 30, ajuda: 'Margem, administração, impostos e riscos sobre o custo direto.' },
     { id: 'ocupado_pct', rotulo: 'Acréscimo por imóvel ocupado', unidade: '%', padrao: 10 },
+    { id: 'acesso_pct', rotulo: 'Acréscimo por acesso difícil (altura, andaime)', unidade: '%', padrao: 12 },
     { id: 'ensaios', rotulo: 'Ensaios não destrutivos (pacometria, esclerometria)', unidade: 'R$', padrao: 1800 },
     { id: 'monitoramento', rotulo: 'Monitoramento pós-reforço (90 dias)', unidade: 'R$', padrao: 1200 },
     { id: 'visita', rotulo: 'Visita técnica', unidade: 'R$', padrao: 450 },
@@ -322,7 +377,7 @@ const reforco: Definicao = {
     const el = Math.max(1, Math.round(n(r, 'elementos', 1)));
     const grav = s(r, 'gravidade', 'moderada');
     const f = q(p, `fator_${grav}`) || 1;
-    const ocup = b(r, 'ocupado') ? 1 + q(p, 'ocupado_pct') / 100 : 1;
+    const ocup = (b(r, 'ocupado') ? 1 + q(p, 'ocupado_pct') / 100 : 1) * (b(r, 'acesso_dificil') ? 1 + q(p, 'acesso_pct') / 100 : 1);
     const bdi = 1 + q(p, 'bdi') / 100;
     const temProjeto = esc !== 'execucao';
     const temExec = esc !== 'projeto';
@@ -366,6 +421,9 @@ const reforco: Definicao = {
     const avisos: string[] = [];
     if (tec === 'definir' && temExec) avisos.push('Técnica "a definir": o preço de execução é uma estimativa. Deixe claro na premissa e revise após o diagnóstico.');
     if (esc === 'execucao' && !b(r, 'laudo')) avisos.push('Execução sem projeto ou laudo: confirme que existe projeto de reforço com ART antes de emitir.');
+    if (b(r, 'risco')) avisos.push('Sinal de risco agora: marque urgência, oriente o cliente a esvaziar e não carregar a área e considere escoramento imediato.');
+    if (s(r, 'causa') === 'recalque') avisos.push('Recalque: o reforço da superestrutura não resolve sozinho. Inclua investigação da fundação (sondagem) no escopo ou nas premissas.');
+    if (s(r, 'causa') === 'corrosao') avisos.push('Corrosão: inclua tratamento das armaduras e proteção do cobrimento, senão o problema volta.');
     return {
       linhas, visitas: [visitasExec, visitasExec + 1, visitasExec + 3], horas: horas || undefined, avisos,
       titulo: `Reforço estrutural · ${el} elemento(s)`,
@@ -375,6 +433,10 @@ const reforco: Definicao = {
         { rotulo: 'Técnica provável', valor: TECNICAS[tec]?.rotulo ?? tec }, { rotulo: 'Elementos', valor: String(el) },
         { rotulo: 'Extensão', valor: rotuloDe(reforco.campos, 'gravidade', grav) }, { rotulo: 'Escoramento', valor: sn(b(r, 'escoramento')) },
         { rotulo: 'Imóvel em uso', valor: sn(b(r, 'ocupado')) },
+        ...(s(r, 'causa') ? [{ rotulo: 'Causa provável', valor: rotuloDe(reforco.campos, 'causa', s(r, 'causa')) }] : []),
+        ...(n(r, 'idade') > 0 ? [{ rotulo: 'Idade da edificação', valor: `${fmtN(n(r, 'idade'))} anos` }] : []),
+        ...(n(r, 'pavimentos') > 0 ? [{ rotulo: 'Pavimentos', valor: String(n(r, 'pavimentos')) }] : []),
+        ...(b(r, 'acesso_dificil') ? [{ rotulo: 'Acesso', valor: 'Difícil (altura ou espaço restrito)' }] : []),
       ],
       resumo: `Vamos devolver segurança à sua estrutura: ${temProjeto ? 'identificar a causa do problema, projetar a solução certa' : 'executar o reforço conforme o projeto'}${temExec ? ' e executar o reforço com equipe especializada' : ''}, com responsabilidade técnica do engenheiro em cada etapa. Agir agora impede que o dano avance e que a correção fique mais cara e mais invasiva.`,
       inclusoes: [
@@ -724,6 +786,12 @@ const laudo: Definicao = {
     { id: 'unidades', rotulo: 'Imóveis ou unidades vistoriadas', tipo: 'numero', unidade: 'un', min: 1 },
     { id: 'finalidade', rotulo: 'Finalidade', tipo: 'escolha', opcoes: [{ valor: 'tecnica', rotulo: 'Técnica / manutenção' }, { valor: 'judicial', rotulo: 'Judicial, seguradora ou negociação' }] },
     { id: 'ensaios', rotulo: 'Ensaios', tipo: 'escolha', opcoes: [{ valor: 'nenhum', rotulo: 'Só inspeção visual' }, { valor: 'basicos', rotulo: 'Ensaios não destrutivos básicos' }, { valor: 'completos', rotulo: 'Ensaios completos (com extração)' }] },
+    { id: 'motivo', rotulo: 'O que motivou o pedido', tipo: 'texto', placeholder: 'Ex.: fissuras na sala, compra do imóvel, obra do vizinho, exigência do condomínio…' },
+    { id: 'idade', rotulo: 'Idade aproximada do imóvel', tipo: 'numero', unidade: 'anos' },
+    { id: 'pavimentos', rotulo: 'Pavimentos', tipo: 'numero', min: 1 },
+    { id: 'projetos', rotulo: 'Cliente tem os projetos do imóvel?', tipo: 'sim_nao' },
+    { id: 'risco', rotulo: 'Há sinal de risco agora?', tipo: 'sim_nao', ajuda: 'Fissura que abre, porta que emperrou de repente, estalos, ferragem exposta. Se sim, priorize a vistoria.' },
+    { id: 'prazo_externo', rotulo: 'Tem prazo de terceiros (juiz, seguradora, condomínio)?', tipo: 'sim_nao' },
   ],
   parametros: [
     { id: 'base_patologias', rotulo: 'Laudo de patologias', unidade: 'R$', padrao: 1800 },
@@ -773,7 +841,12 @@ const laudo: Definicao = {
     const ds = dividirDias(dias, [25, 15, 60]);
     const normas = [t.norma, 'ABNT NBR 13752 · Perícias de engenharia na construção civil', 'ABNT NBR 6118 · Projeto de estruturas de concreto', 'ABNT NBR 15575 · Desempenho de edificações'].filter(Boolean) as string[];
     return {
-      linhas, visitas: [Math.max(1, Math.ceil(un / 4)), Math.max(1, Math.ceil(un / 4)), Math.max(1, Math.ceil(un / 4)) + 1], horas, avisos: tl === 'cautelar' && un > 10 ? ['Muitas unidades: confira se vale um valor por unidade menor.'] : [],
+      linhas, visitas: [Math.max(1, Math.ceil(un / 4)), Math.max(1, Math.ceil(un / 4)), Math.max(1, Math.ceil(un / 4)) + 1], horas, avisos: [
+        ...(tl === 'cautelar' && un > 10 ? ['Muitas unidades: confira se vale um valor por unidade menor.'] : []),
+        ...(b(r, 'risco') ? ['Sinal de risco: marque urgência, faça a vistoria primeiro e oriente o cliente sobre o uso da área até lá.'] : []),
+        ...(b(r, 'prazo_externo') ? ['Prazo de terceiros: confirme a data limite e escreva o seu prazo no campo "Seu prazo".'] : []),
+        ...(!b(r, 'projetos') && r.projetos === false ? ['Sem projetos do imóvel: a análise depende mais de levantamento no local (considere mais horas).'] : []),
+      ],
       titulo: `Laudo técnico · ${t.rotulo.split(' (')[0]}`,
       etapas: [
         { nome: 'Agendamento e análise prévia', descricao: 'Coleta de documentos, histórico e plantas', dias: ds[0], percentual: 0 },
@@ -783,6 +856,9 @@ const laudo: Definicao = {
       dados: [
         { rotulo: 'Tipo de laudo', valor: t.rotulo }, ...(area ? [{ rotulo: 'Área', valor: `${fmtN(area, 2)} m²` }] : []), { rotulo: 'Unidades', valor: String(un) },
         { rotulo: 'Finalidade', valor: jud ? 'Judicial / seguradora / negociação' : 'Técnica / manutenção' }, { rotulo: 'Ensaios', valor: rotuloDe(laudo.campos, 'ensaios', ens) },
+        ...(s(r, 'motivo') ? [{ rotulo: 'Motivo', valor: s(r, 'motivo') }] : []),
+        ...(n(r, 'idade') > 0 ? [{ rotulo: 'Idade do imóvel', valor: `${fmtN(n(r, 'idade'))} anos` }] : []),
+        ...(n(r, 'pavimentos') > 0 ? [{ rotulo: 'Pavimentos', valor: String(n(r, 'pavimentos')) }] : []),
       ],
       resumo: `Você vai saber exatamente o que está acontecendo no imóvel, por que está acontecendo e o que fazer, em ordem de prioridade. O laudo é assinado por engenheiro com ART e serve como documento técnico para decisões, ${jud ? 'processos, seguradoras e negociações' : 'orçamentos de reparo e manutenção'}.`,
       inclusoes: ['Análise prévia de documentos e histórico', 'Vistoria técnica no local', 'Registro fotográfico de todas as ocorrências', 'Diagnóstico das causas prováveis', 'Recomendações com grau de urgência', 'Laudo técnico assinado', 'ART do laudo'],
@@ -1384,7 +1460,9 @@ export function gerarOrcamento(tipo: TipoServico, r: Respostas, p: Parametros, p
   const principal = pacotes[Math.min(pacotes.length, pacoteEscolhido) - 1] ?? pacotes[0];
 
   // Etapas com prazo (urgência reduz ~25%).
-  const etapas: Etapa[] = base.etapas.map((e) => ({ nome: e.nome, descricao: e.descricao, percentual: e.percentual, prazo_dias: Math.max(1, Math.round(e.dias * (urg ? 0.75 : 1))) }));
+  const sugeridas: Etapa[] = base.etapas.map((e) => ({ nome: e.nome, descricao: e.descricao, percentual: e.percentual, prazo_dias: Math.max(1, Math.round(e.dias * (urg ? 0.75 : 1))) }));
+  const prazoSugerido = sugeridas.reduce((t, e) => t + (e.prazo_dias ?? 0), 0);
+  const etapas = aplicarPrazo(sugeridas, n(r, 'prazo_dias'));
   const prazoTotal = etapas.reduce((t, e) => t + (e.prazo_dias ?? 0), 0);
 
   // Itens da proposta: a linha principal leva as etapas (viram o cronograma da obra na conversão).
@@ -1434,6 +1512,7 @@ export function gerarOrcamento(tipo: TipoServico, r: Respostas, p: Parametros, p
     opcoes,
     condicao_especial: avista ? `Pagamento à vista com ${fmtN(desc, 1)}% de desconto: ${reaisFmt(avista)}, para aceite dentro da validade.` : '',
     prazo_total_dias: prazoTotal,
+    prazo_sugerido_dias: prazoSugerido,
     gerador: { tipo, respostas: r, pacote: principal.numero, ...(ctx.valores && Object.keys(ctx.valores).length ? { valores: ctx.valores } : {}), ...(tiradas.size ? { tiradas: [...tiradas] } : {}), em: new Date().toISOString() },
   };
 
@@ -1494,7 +1573,8 @@ export function gerarOrcamentoServicos(servicos: Servico[], precos: Partial<Reco
 
   const tipos = lista.map((sv) => sv.tipo);
   const gerais: Respostas = Object.fromEntries(IDS_GERAIS.filter((id) => id in primeiro.respostas).map((id) => [id, primeiro.respostas[id]]));
-  const partes = lista.map((sv) => gerarOrcamento(sv.tipo, { ...sv.respostas, ...gerais }, precos[sv.tipo] ?? {}, pacoteEscolhido, { ...ctx, valores: undefined }));
+  // O prazo escolhido vale para a proposta inteira: cada serviço sai com o sugerido e o total é ajustado depois.
+  const partes = lista.map((sv) => gerarOrcamento(sv.tipo, { ...sv.respostas, ...gerais, prazo_dias: null }, precos[sv.tipo] ?? {}, pacoteEscolhido, { ...ctx, valores: undefined }));
   const nomes = tipos.map((t) => DEFINICOES[t].nome);
   const tres = partes.some((o) => o.pacotes.length > 1);
   const numeros: (1 | 2 | 3)[] = tres ? [1, 2, 3] : [1];
@@ -1517,11 +1597,13 @@ export function gerarOrcamentoServicos(servicos: Servico[], precos: Partial<Reco
   const valorDo = (i: number) => principal.linhas.filter((l) => l.servico === i).reduce((t, l) => t + l.valor, 0);
 
   // Etapas em sequência; o peso de cada uma no pagamento segue a parte do serviço no total.
-  const etapas: Etapa[] = partes.flatMap((o, i) => {
+  const sugeridas: Etapa[] = partes.flatMap((o, i) => {
     const fatia = principal.valor > 0 ? valorDo(i) / principal.valor : 1 / partes.length;
     const somaPct = o.conteudo.etapas.reduce((t, e) => t + (e.percentual ?? 0), 0) || 100;
     return o.conteudo.etapas.map((e) => ({ ...e, nome: `${nomes[i]} · ${e.nome}`, percentual: Math.round(((e.percentual ?? 0) / somaPct) * fatia * 1000) / 10 }));
   });
+  const prazoSugerido = sugeridas.reduce((t, e) => t + (e.prazo_dias ?? 0), 0);
+  const etapas = aplicarPrazo(sugeridas, n(primeiro.respostas, 'prazo_dias'));
   const prazoTotal = etapas.reduce((t, e) => t + (e.prazo_dias ?? 0), 0);
 
   const ambientes = partes.map((o, i) => ({
@@ -1572,6 +1654,7 @@ export function gerarOrcamentoServicos(servicos: Servico[], precos: Partial<Reco
     opcoes: pacotes.length > 1 ? pacotes.map((pc) => ({ nome: pc.nome, subtitulo: pc.subtitulo, valor: pc.valor, destaques: pc.destaques, recomendado: pc.numero === 2, principal: pc.numero === principal.numero })) : [],
     condicao_especial: avista ? `Pagamento à vista com ${fmtN(desc, 1)}% de desconto: ${reaisFmt(avista)}, para aceite dentro da validade.` : '',
     prazo_total_dias: prazoTotal,
+    prazo_sugerido_dias: prazoSugerido,
     tipo_servico: primeiro.tipo,
     gerador: {
       tipo: primeiro.tipo, respostas: primeiro.respostas, pacote: principal.numero,
@@ -1596,3 +1679,37 @@ export function gerarOrcamentoServicos(servicos: Servico[], precos: Partial<Reco
 
 /** Nome dos serviços de um orçamento: "Projeto arquitetônico + Projeto estrutural". */
 export const nomeDosServicos = (o: Pick<Orcamento, 'tipos'>): string => o.tipos.map((t) => DEFINICOES[t].nome).join(' + ');
+
+
+// ---------------------------------------------------------------------
+// Check-up antes do orçamento: o que já foi perguntado e o que falta, por tipo.
+// ---------------------------------------------------------------------
+/** Perguntas que mudam preço ou prazo e que vale confirmar com o cliente antes de emitir. */
+const IMPORTANTES: Record<TipoServico, string[]> = {
+  projeto_estrutural: ['area', 'pavimentos', 'sistema', 'uso', 'complexidade', 'escada', 'fundacao', 'vao_max', 'balanco', 'piscina', 'contencao', 'sondagem', 'arquitetura_ok', 'reservatorio', 'declive'],
+  projeto_arquitetonico: [],
+  reforco: ['escopo', 'material', 'tecnica', 'elementos', 'gravidade', 'causa', 'idade', 'pavimentos', 'risco', 'acesso_dificil', 'laudo', 'escoramento', 'ocupado'],
+  reforma: [],
+  construcao: [],
+  regularizacao: [],
+  laudo: ['tipo_laudo', 'area', 'unidades', 'finalidade', 'ensaios', 'motivo', 'idade', 'risco', 'projetos', 'prazo_externo'],
+  pericia: [],
+};
+const respondida = (v: Valor | undefined) => v !== null && v !== undefined && v !== '';
+
+export type ItemConferencia = { id: string; rotulo: string; ok: boolean };
+/**
+ * Check-up do serviço: cada pergunta importante (as do tipo, ou todas as visíveis quando o tipo não
+ * tem lista própria), se já tem resposta, mais o prazo e a urgência. Perguntas sem resposta seguem
+ * a hipótese padrão do cálculo; o check-up só mostra o que vale confirmar.
+ */
+export function conferencia(tipo: TipoServico, r: Respostas): { itens: ItemConferencia[]; respondidas: number; total: number } {
+  const campos = DEFINICOES[tipo].campos.filter((c) => !c.se || c.se(r));
+  const ids = IMPORTANTES[tipo].length ? IMPORTANTES[tipo] : campos.map((c) => c.id);
+  const itens = ids
+    .map((id) => campos.find((c) => c.id === id))
+    .filter((c): c is Campo => !!c)
+    .map((c) => ({ id: c.id, rotulo: c.rotulo, ok: respondida(r[c.id]) && !(c.tipo === 'numero' && c.obrigatorio && !(n(r, c.id) > 0)) }));
+  const respondidas = itens.filter((i) => i.ok).length;
+  return { itens, respondidas, total: itens.length };
+}
