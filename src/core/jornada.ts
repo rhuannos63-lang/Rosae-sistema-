@@ -127,6 +127,11 @@ const PERFIL_DO_GERADOR: Record<string, Perfil> = {
   regularizacao: 'regularizacao', laudo: 'laudo', pericia: 'laudo',
 };
 
+/** Só obra tem portal do cliente (reforma, construção e gestão de obra). Projeto, laudo,
+ * reforço, arquitetura e regularização terminam em documento: a entrega vai por e-mail e WhatsApp. */
+export const PERFIS_COM_PORTAL: Perfil[] = ['reforma', 'construcao', 'gestao'];
+export const temPortal = (perfil: Perfil) => PERFIS_COM_PORTAL.includes(perfil);
+
 const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Perfil da obra: pelo orçamento automático de origem; senão pelo tipo de serviço escrito na obra. */

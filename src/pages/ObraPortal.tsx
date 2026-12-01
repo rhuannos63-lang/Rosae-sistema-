@@ -10,7 +10,7 @@ import { formatarData, formatarDataHora } from '../core/datas';
 import { comprimirImagem, useUrlsFotos } from './ObraRegistros';
 import { SeloEtapa } from './ObraCronograma';
 import { TIPO_COMENTARIO, cienciaDoItem, type DadosPortal } from '../core/portal';
-import { perfilDaObra, PERFIS } from '../core/jornada';
+import { perfilDaObra, PERFIS, temPortal } from '../core/jornada';
 import { TIPO_PENDENCIA, TIPO_REGISTRO, type Etapa, type Foto, type Obra, type Pendencia, type Registro } from '../lib/tipos';
 
 type Acesso = {
@@ -40,6 +40,7 @@ export function PortalObra({ obra, aoMudar }: { obra: ObraPortalCampos; aoMudar:
   const [novoLink, setNovoLink] = useState<{ nome: string; link: string; telefone: string | null; email: string | null } | null>(null);
   const [gerar, setGerar] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [mesmoAssim, setMesmoAssim] = useState(false);
   const { dados, erro, carregando, recarregar } = useConsulta(async () => {
     const [ac, pes, reg, fot, pen, eta, mat, prev] = await Promise.all([
       supabase.from('portal_acesso').select('id, pessoa_id, expira_em, revogado_em, motivo_revogacao, ultimo_acesso_em, acessos, criado_em, pessoa:pessoa_id(nome, telefone, email)').eq('obra_id', obra.id).order('criado_em', { ascending: false }),
@@ -96,6 +97,21 @@ export function PortalObra({ obra, aoMudar }: { obra: ObraPortalCampos; aoMudar:
   const { previa } = dados;
   const fotosPublicadas = dados.fotos.filter((f) => f.publicada_em);
   const abertas = previa.comentarios.filter((c) => c.estado === 'aberto').length;
+  const perfil = perfilDaObra(previa.obra.tipo_servico, previa.obra.perfil);
+  // Portal é só para obra. Projeto, laudo e reforço entregam por e-mail e WhatsApp.
+  // Quem já tinha acesso continua com ele (nada é apagado).
+  if (!temPortal(perfil) && vigentes.length === 0 && !mesmoAssim) {
+    return (
+      <div className="card portal-sem">
+        <h2>Este serviço não usa portal do cliente</h2>
+        <p className="muted">{PERFIS[perfil].nome} termina em documento. O cliente recebe os avanços e a entrega final por e-mail e WhatsApp, com o link para baixar os arquivos, sem precisar de outra página para acompanhar.</p>
+        <p className="small">Para enviar os documentos, use <b>Entregar documentos</b> na visão geral da obra.</p>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn-link" onClick={() => setMesmoAssim(true)}>Usar o portal mesmo assim</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="stack">

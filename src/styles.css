@@ -2833,3 +2833,36 @@ td .ed-mais { margin: 0 0 0 .6em; padding: .1em .6em; }
 .checkup-falta .chip-link { font-size: 0.78rem; padding: 3px 9px; }
 .prazo-sugerido { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 12px; border-radius: 10px; background: var(--verde-tinta); margin-bottom: 12px; font-size: 0.88rem; }
 .prazo-sugerido.meu { background: var(--info-fundo); }
+
+/* Fase 3: painel com obras e vencimentos, chamados com ação e histórico. */
+button.bi-faixa-item { background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.painel-obras, .painel-venc { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.painel-obras li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--linha); }
+.painel-obras li:last-child, .painel-venc li:last-child { border-bottom: 0; }
+.painel-obra { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 110px 42px; grid-template-areas: 'nome barra pct' 'nome prazo prazo'; align-items: center; column-gap: 10px; padding: 9px 4px; color: inherit; text-decoration: none; border-radius: 8px; }
+.painel-obra:hover { background: var(--verde-tinta); }
+.painel-obra-nome { grid-area: nome; display: flex; flex-direction: column; min-width: 0; }
+.painel-obra-nome b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.painel-obra-barra { grid-area: barra; height: 8px; border-radius: 99px; background: var(--linha); overflow: hidden; }
+.painel-obra-barra span { display: block; height: 100%; background: var(--verde); border-radius: 99px; }
+.painel-obra-pct { grid-area: pct; text-align: right; font-weight: 600; }
+.painel-obra-prazo { grid-area: prazo; white-space: nowrap; text-align: right; color: var(--grafite); }
+.painel-obra-prazo.atrasada { color: var(--desfavoravel); font-weight: 600; }
+.painel-obra-prazo.perto { color: var(--alerta); }
+.painel-obra-chamados { flex: none; text-decoration: none; }
+.painel-venc li { border-bottom: 1px solid var(--linha); }
+.painel-venc a { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 4px; color: inherit; text-decoration: none; border-radius: 8px; }
+.painel-venc a:hover { background: var(--verde-tinta); }
+.painel-venc-data { font-size: .8rem; font-weight: 600; text-align: center; padding: 3px 0; border-radius: 6px; background: var(--neutro-fundo); }
+.painel-venc-data.vencido { background: var(--erro-fundo); color: var(--desfavoravel); }
+.painel-venc-data.hoje { background: var(--alerta-fundo); color: var(--alerta); }
+.painel-venc-desc { display: flex; flex-direction: column; min-width: 0; }
+.painel-venc-desc b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.chamado-acao { display: flex; align-items: center; gap: 4px; margin-top: 4px; color: var(--verde); }
+.chamado-acao b { color: inherit; }
+.chamado-historico { list-style: none; margin: 8px 0 0; padding: 0 0 0 12px; border-left: 2px solid var(--linha); display: grid; gap: 8px; }
+.chamado-historico li { display: flex; flex-direction: column; gap: 2px; }
+.chamado-historico li.resolveu { color: inherit; }
+.chamado-historico li.resolveu > span:first-child { color: var(--favoravel); }
+.portal-sem { max-width: 680px; }
+.portal-sem h2 { margin-top: 0; }

@@ -8,7 +8,7 @@ import { formatar, lerDigitado } from '../core/dinheiro';
 import { formatarData } from '../core/datas';
 import {
   ajustarTotal, alternarPagina, areaDaProposta, compromissosPadrao, CONDICOES_GERAIS_PADRAO, dataEntrega, datasDasEtapas, definirTotalItem,
-  incluirAmbiente, incluirEtapa, incluirItem, incluirParcela, mudarEtapa, mudarItem, mudarQuantidade, paginaOculta, paraCentavos, selosPadrao,
+  incluirAmbiente, incluirEtapa, incluirItem, incluirParcela, mudarEtapa, mudarItem, mudarQuantidade, paginaOculta, paraCentavos, propostaComPortal, selosPadrao,
   textoParcelamento, tirarAmbiente, tirarDaLista, tirarEtapa, tirarItem, tirarPacote, tirarParcela, totalAmbiente, totalConteudo, totalItem,
   valorPorMetro, nomeGrupo, pavimentos, temPavimentos, tituloGrupo, tituloServico, PAGINAS_OPCIONAIS, UNIDADES, type Conteudo, type Item, type Pavimento,
 } from '../core/proposta';
@@ -807,7 +807,9 @@ export function PropostaDocumento({ d, edicao, escolha, pdf }: { d: DadosDocumen
           <ol className="passos-aceite">
             <li><b>Hoje, em 2 minutos.</b> {pdf?.aceite ? <>Toque no botão <b>Aceitar esta proposta</b> logo abaixo. Se quiser mudar algo, peça o ajuste pela mesma página.</> : <>Abra o link desta proposta e toque em <b>Aceitar esta proposta</b>. Se quiser mudar algo, peça o ajuste por lá.</>}</li>
             <li><b>Em até 1 dia útil.</b> Enviamos o contrato para assinatura pelo celular e combinamos a data de início.</li>
-            <li><b>Durante todo o serviço.</b> Você acompanha cada etapa pelo portal do cliente, com fotos e registros.</li>
+            {propostaComPortal(c)
+              ? <li><b>Durante todo o serviço.</b> Você acompanha cada etapa pelo portal do cliente, com fotos e registros.</li>
+              : <li><b>Durante todo o serviço.</b> Você recebe cada avanço por e-mail e WhatsApp, e os documentos finais chegam com a ART, prontos para usar.</li>}
           </ol>
           <p className="total-final">Total: <b>{formatar(total)}</b>{parcelamento && <span className="muted"> · {parcelamento}</span>}</p>
           {pdf?.aceite && <a className="pdf-botao" href={pdf.aceite}>Aceitar esta proposta →</a>}

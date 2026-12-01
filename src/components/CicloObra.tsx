@@ -201,7 +201,7 @@ function Entregar({ obra, nome, artigo, abertas, doc, falta, aoFechar, aoSalvar 
         <p className="muted small" style={{ margin: 0 }}>{obra.nome}{obra.cliente?.nome ? ` · ${obra.cliente.nome}` : ''}</p>
         <EscolherData rotulo="Entregue em" valor={data} aoMudar={setData} max={hoje()} />
         {abertas > 0 && <label className="check"><input type="checkbox" checked={concluir} onChange={(e) => setConcluir(e.target.checked)} /> Concluir as {abertas} etapa(s) que ainda estão em aberto</label>}
-        <label className="check"><input type="checkbox" checked={docs} onChange={(e) => setDocs(e.target.checked)} /> Enviar os documentos ao cliente agora (e-mail, WhatsApp e portal)</label>
+        <label className="check"><input type="checkbox" checked={docs} onChange={(e) => setDocs(e.target.checked)} /> Enviar os documentos ao cliente agora (e-mail e WhatsApp)</label>
         <label className="campo">Observação (opcional)<input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: entregue ao cliente na obra, com as chaves" /></label>
         {falta !== null && (falta > 0
           ? <div className="aviso"><Icone nome="alerta" /><span>Ainda falta receber <b>{formatar(falta)}</b>. {cap(nome)} fica como entregue e se encerra quando o último valor for registrado.</span></div>

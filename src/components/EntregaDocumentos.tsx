@@ -6,7 +6,7 @@ import { useConsulta, ok } from '../lib/consulta';
 import { Erro, Modal, useToast } from './ui';
 import { Icone } from './Icone';
 import { formatarDataHora } from '../core/datas';
-import { perfilDaObra } from '../core/jornada';
+import { perfilDaObra, temPortal } from '../core/jornada';
 import {
   ARQUIVO_MAX_BYTES, mensagemDaEntrega, nomeParaCaminho, tamanhoLegivel, textoWhatsAppEntrega, tipoDoArquivo, tituloDaEntrega,
 } from '../core/entrega';
@@ -43,7 +43,7 @@ export function EntregarDocumentos({ obra, entrega: existente, aoFechar, aoMudar
   const [titulo, setTitulo] = useState(existente?.titulo ?? tituloDaEntrega(perfil, obra.nome));
   const [mensagem, setMensagem] = useState<string | null>(existente?.mensagem ?? null);
   const textoMensagem = mensagem ?? mensagemDaEntrega(perfil, { cliente: obra.cliente?.nome, responsavel: empresa.dados?.responsavel_tecnico });
-  const [noPortal, setNoPortal] = useState(existente?.no_portal ?? true);
+  const [noPortal, setNoPortal] = useState(existente?.no_portal ?? temPortal(perfil));
   const [progresso, setProgresso] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const entrada = useRef<HTMLInputElement>(null);
@@ -238,7 +238,7 @@ export function EntregasObra({ obra, mostrarVazio }: { obra: ObraEntrega; mostra
         <button className="btn-secundario" onClick={() => setNova(true)}><Icone nome="mais" /> Nova entrega</button>
       </div>
       {lista.length === 0 ? (
-        <p className="muted small" style={{ margin: 0 }}>Quando o material estiver pronto, toque em “Nova entrega”: escolha os arquivos, a mensagem já vem pronta com as orientações, e você envia por e-mail e WhatsApp. Fica também no portal do cliente.</p>
+        <p className="muted small" style={{ margin: 0 }}>Quando o material estiver pronto, toque em “Nova entrega”: escolha os arquivos, a mensagem já vem pronta com as orientações, e você envia por e-mail e WhatsApp, com um link para o cliente baixar quando quiser.</p>
       ) : (
         <ul className="lista-entregas">
           {lista.map((e) => (
