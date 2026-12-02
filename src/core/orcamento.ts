@@ -22,7 +22,7 @@ export type Campo =
 
 export type Parametro = { id: string; rotulo: string; unidade: string; padrao: number; custo?: boolean; ajuda?: string };
 
-/** Uma linha de preço. pacote = a partir de qual pacote ela entra (1 Essencial, 2 Completo, 3 Premium). */
+/** Uma linha de preço. pacote = a partir de qual pacote ela entra (1 Essencial, 2 Recomendado, 3 Exclusivo). */
 export type Linha = {
   titulo: string; descricao: string; valor: number; custo: number; pacote: 1 | 2 | 3;
   modelo?: string; quantidade?: number; unidade?: string; principal?: boolean;
@@ -197,7 +197,7 @@ const projeto: Definicao = {
     { id: 'reservatorio', rotulo: 'Laje/estrutura do reservatório elevado', unidade: 'R$', padrao: 500 },
     { id: 'contencao', rotulo: 'Contenções e subsolo', unidade: 'R$', padrao: 3500 },
     { id: 'compat_pct', rotulo: 'Compatibilização (pacote Completo)', unidade: '%', padrao: 12 },
-    { id: 'bim_pct', rotulo: 'Modelo 3D/BIM (pacote Premium)', unidade: '%', padrao: 10 },
+    { id: 'bim_pct', rotulo: 'Modelo 3D/BIM (pacote Exclusivo)', unidade: '%', padrao: 10 },
     { id: 'visita', rotulo: 'Visita técnica de obra', unidade: 'R$', padrao: 450 },
     { id: 'dias_base', rotulo: 'Prazo base', unidade: 'dias', padrao: 15 },
     { id: 'dias_100m2', rotulo: 'Prazo adicional a cada 100 m²', unidade: 'dias', padrao: 5 },
@@ -297,8 +297,8 @@ const projeto: Definicao = {
       diferencial: { titulo: 'Projeto pensado para a obra', texto: 'Soluções que equilibram segurança e economia de material, com pranchas fáceis de executar.' },
       pacotes: [
         { nome: 'Essencial', subtitulo: 'Projeto completo com ART', extras: [] },
-        { nome: 'Completo', subtitulo: 'Projeto compatibilizado e conferido na obra', extras: ['Uma rodada extra de revisões'] },
-        { nome: 'Premium', subtitulo: 'Projeto em 3D com acompanhamento ampliado', extras: ['Prioridade de atendimento durante a obra'] },
+        { nome: 'Recomendado', subtitulo: 'Projeto compatibilizado e conferido na obra', extras: ['Uma rodada extra de revisões'] },
+        { nome: 'Exclusivo', subtitulo: 'Projeto em 3D com acompanhamento ampliado', extras: ['Prioridade de atendimento durante a obra'] },
       ],
       pagamento_padrao: 'metade',
     };
@@ -468,8 +468,8 @@ const reforco: Definicao = {
       diferencial: { titulo: 'Diagnóstico antes da solução', texto: 'Tratamos a causa, não só o sintoma, para o problema não voltar.' },
       pacotes: [
         { nome: 'Essencial', subtitulo: 'A solução técnica necessária', extras: [] },
-        { nome: 'Completo', subtitulo: 'Solução confirmada por ensaios e documentada', extras: [] },
-        { nome: 'Premium', subtitulo: 'Com monitoramento e comprovação da estabilização', extras: ['Prioridade de atendimento'] },
+        { nome: 'Recomendado', subtitulo: 'Solução confirmada por ensaios e documentada', extras: [] },
+        { nome: 'Exclusivo', subtitulo: 'Com monitoramento e comprovação da estabilização', extras: ['Prioridade de atendimento'] },
       ],
       pagamento_padrao: 'etapas',
     };
@@ -638,8 +638,8 @@ const reforma: Definicao = {
       diferencial: { titulo: 'Um responsável por tudo', texto: 'Você não precisa coordenar pedreiro, eletricista e pintor: a ROSAE responde pela obra inteira.' },
       pacotes: [
         { nome: 'Essencial', subtitulo: 'Reforma completa com gestão', extras: [] },
-        { nome: 'Completo', subtitulo: 'Entrega pronta para usar', extras: [] },
-        { nome: 'Premium', subtitulo: 'Projeto em 3D antes de começar', extras: ['Aprovação visual antes de comprar'] },
+        { nome: 'Recomendado', subtitulo: 'Entrega pronta para usar', extras: [] },
+        { nome: 'Exclusivo', subtitulo: 'Projeto em 3D antes de começar', extras: ['Aprovação visual antes de comprar'] },
       ],
       pagamento_padrao: 'etapas',
     };
@@ -757,8 +757,8 @@ const construcao: Definicao = {
       diferencial: { titulo: 'Obra com números na mesa', texto: 'Cronograma, medições e custos abertos para você em cada etapa.' },
       pacotes: [
         { nome: 'Essencial', subtitulo: 'Construção com gestão completa', extras: [] },
-        { nome: 'Completo', subtitulo: 'Qualidade comprovada e documentada', extras: [] },
-        { nome: 'Premium', subtitulo: 'Com assistência no primeiro ano', extras: ['Prioridade no atendimento pós-obra'] },
+        { nome: 'Recomendado', subtitulo: 'Qualidade comprovada e documentada', extras: [] },
+        { nome: 'Exclusivo', subtitulo: 'Com assistência no primeiro ano', extras: ['Prioridade no atendimento pós-obra'] },
       ],
       pagamento_padrao: adm ? 'mensal' : 'etapas',
     };
@@ -886,8 +886,8 @@ const laudo: Definicao = {
       diferencial: { titulo: 'Diagnóstico que vira decisão', texto: 'Cada problema sai com causa, gravidade e o que fazer, em linguagem clara.' },
       pacotes: [
         { nome: 'Essencial', subtitulo: 'Laudo técnico com ART', extras: [] },
-        { nome: 'Completo', subtitulo: 'Diagnóstico confirmado e mapeado', extras: ['Reunião de apresentação do laudo'] },
-        { nome: 'Premium', subtitulo: 'Do diagnóstico ao reparo conferido', extras: ['Reunião de apresentação do laudo'] },
+        { nome: 'Recomendado', subtitulo: 'Diagnóstico confirmado e mapeado', extras: ['Reunião de apresentação do laudo'] },
+        { nome: 'Exclusivo', subtitulo: 'Do diagnóstico ao reparo conferido', extras: ['Reunião de apresentação do laudo'] },
       ],
       pagamento_padrao: 'metade',
     };
@@ -931,7 +931,7 @@ const pericia: Definicao = {
     { id: 'horas_docs_muito', rotulo: 'Horas de leitura de documentos: muito', unidade: 'h', padrao: 14 },
     { id: 'minimo', rotulo: 'Honorário mínimo', unidade: 'R$', padrao: 3500 },
     { id: 'horas_esclarecimentos', rotulo: 'Horas reservadas para esclarecimentos (Completo)', unidade: 'h', padrao: 6 },
-    { id: 'horas_audiencia', rotulo: 'Horas para audiência e parecer crítico (Premium)', unidade: 'h', padrao: 10 },
+    { id: 'horas_audiencia', rotulo: 'Horas para audiência e parecer crítico (Exclusivo)', unidade: 'h', padrao: 10 },
     { id: 'custo_hora', rotulo: 'Custo da sua hora (referência interna)', unidade: 'R$/h', padrao: 90, custo: true },
   ],
   padrao: { modalidade: 'assistente', objeto: 'vicios', complexidade: 'media', quesitos: 10, vistorias: 1, documentos: 'medio', processo: '', pagamento: 'metade', parcelas: 2, distancia_km: 0, urgencia: false },
@@ -1009,8 +1009,8 @@ const pericia: Definicao = {
       diferencial: { titulo: 'Técnica que se sustenta', texto: 'Conclusões amparadas em norma, documento e vistoria, sem achismo.' },
       pacotes: judicial ? [{ nome: 'Honorários periciais', subtitulo: 'Estimativa por horas técnicas', extras: [] }] : [
         { nome: 'Essencial', subtitulo: 'Laudo ou parecer técnico', extras: [] },
-        { nome: 'Completo', subtitulo: 'Com esclarecimentos garantidos', extras: ['Reunião estratégica com o advogado'] },
-        { nome: 'Premium', subtitulo: 'Acompanhamento até a audiência', extras: ['Reunião estratégica com o advogado'] },
+        { nome: 'Recomendado', subtitulo: 'Com esclarecimentos garantidos', extras: ['Reunião estratégica com o advogado'] },
+        { nome: 'Exclusivo', subtitulo: 'Acompanhamento até a audiência', extras: ['Reunião estratégica com o advogado'] },
       ],
       pagamento_padrao: 'metade',
     };
@@ -1062,7 +1062,7 @@ const arquitetonico: Definicao = {
     { id: 'interiores_m2', rotulo: 'Projeto de interiores', unidade: 'R$/m²', padrao: 35 },
     { id: 'imagens', rotulo: 'Imagens 3D realistas (pacote Completo)', unidade: 'R$', padrao: 1500 },
     { id: 'compat_pct', rotulo: 'Compatibilização com estrutura e instalações (pacote Completo)', unidade: '%', padrao: 10 },
-    { id: 'caderno_pct', rotulo: 'Caderno de especificações e acabamentos (pacote Premium)', unidade: '%', padrao: 8 },
+    { id: 'caderno_pct', rotulo: 'Caderno de especificações e acabamentos (pacote Exclusivo)', unidade: '%', padrao: 8 },
     { id: 'visita', rotulo: 'Visita de acompanhamento de obra', unidade: 'R$', padrao: 450 },
     { id: 'dias_base', rotulo: 'Prazo base', unidade: 'dias', padrao: 20 },
     { id: 'dias_100m2', rotulo: 'Prazo adicional a cada 100 m²', unidade: 'dias', padrao: 7 },
@@ -1149,8 +1149,8 @@ const arquitetonico: Definicao = {
       diferencial: { titulo: 'Projeto pensado por quem entende de estrutura', texto: 'A arquitetura já nasce viável de construir, sem surpresas de pilar no meio da sala.' },
       pacotes: [
         { nome: 'Essencial', subtitulo: 'Projeto completo, do estudo ao executivo', extras: [] },
-        { nome: 'Completo', subtitulo: 'Com imagens 3D e projeto compatibilizado', extras: ['Uma rodada extra de ajustes no anteprojeto'] },
-        { nome: 'Premium', subtitulo: 'Com caderno de acabamentos e acompanhamento da obra', extras: ['Prioridade de atendimento durante a obra'] },
+        { nome: 'Recomendado', subtitulo: 'Com imagens 3D e projeto compatibilizado', extras: ['Uma rodada extra de ajustes no anteprojeto'] },
+        { nome: 'Exclusivo', subtitulo: 'Com caderno de acabamentos e acompanhamento da obra', extras: ['Prioridade de atendimento durante a obra'] },
       ],
       pagamento_padrao: 'etapas',
     };
@@ -1195,8 +1195,8 @@ const regularizacao: Definicao = {
     { id: 'topografia', rotulo: 'Levantamento topográfico (com parceiro)', unidade: 'R$', padrao: 2200 },
     { id: 'notificacao_pct', rotulo: 'Acréscimo com notificação ou multa', unidade: '%', padrao: 20 },
     { id: 'acompanhamento', rotulo: 'Acompanhamento até a aprovação (pacote Completo)', unidade: 'R$', padrao: 1800 },
-    { id: 'cartorio', rotulo: 'Acompanhamento no cartório até o registro (pacote Premium)', unidade: 'R$', padrao: 1500 },
-    { id: 'cnd', rotulo: 'Regularização da obra no INSS (pacote Premium)', unidade: 'R$', padrao: 1200 },
+    { id: 'cartorio', rotulo: 'Acompanhamento no cartório até o registro (pacote Exclusivo)', unidade: 'R$', padrao: 1500 },
+    { id: 'cnd', rotulo: 'Regularização da obra no INSS (pacote Exclusivo)', unidade: 'R$', padrao: 1200 },
     { id: 'visita', rotulo: 'Visita técnica', unidade: 'R$', padrao: 450 },
     { id: 'custo_hora', rotulo: 'Custo da sua hora (referência interna)', unidade: 'R$/h', padrao: 90, custo: true },
     { id: 'art', rotulo: 'Taxa da ART (conferir tabela CREA-RJ)', unidade: 'R$', padrao: 110, custo: true },
@@ -1272,8 +1272,8 @@ const regularizacao: Definicao = {
       diferencial: { titulo: 'Regularização sem idas e vindas', texto: 'Documentação montada já no padrão do órgão, para reduzir exigências e acelerar a aprovação.' },
       pacotes: [
         { nome: 'Essencial', subtitulo: 'Documentação técnica pronta e protocolada', extras: [] },
-        { nome: 'Completo', subtitulo: 'Acompanhado até a aprovação', extras: [] },
-        { nome: 'Premium', subtitulo: 'Do protocolo à matrícula atualizada', extras: ['Prioridade de atendimento'] },
+        { nome: 'Recomendado', subtitulo: 'Acompanhado até a aprovação', extras: [] },
+        { nome: 'Exclusivo', subtitulo: 'Do protocolo à matrícula atualizada', extras: ['Prioridade de atendimento'] },
       ],
       pagamento_padrao: 'metade',
     };
@@ -1557,8 +1557,8 @@ function ajustarExclusao(texto: string, tipos: TipoServico[]): string | null {
   return texto;
 }
 
-const NOMES_PACOTE = ['Essencial', 'Completo', 'Premium'];
-const SUB_PACOTE = ['O essencial de cada serviço', 'Cada serviço no pacote Completo', 'Cada serviço no pacote Premium'];
+const NOMES_PACOTE = ['Essencial', 'Recomendado', 'Exclusivo'];
+const SUB_PACOTE = ['O essencial de cada serviço', 'Cada serviço no pacote Recomendado', 'Cada serviço no pacote Exclusivo'];
 
 /**
  * Proposta com um ou mais serviços. Com um só, é o orçamento de sempre. Com vários, cada serviço
