@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { Topo } from '../components/Layout';
 import { Carregando, Erro, useToast } from '../components/ui';
 import { Icone } from '../components/Icone';
+import { AnotacoesVisita } from '../components/AnotacoesVisita';
 import { CampoNumero, estadoInicial, OrcamentoGerador, servicosDo, type EstadoGerador } from '../components/OrcamentoGerador';
 import { carregarPrecos, salvarPrecos, type TabelaPrecos } from '../lib/orcamentoParametros';
 import { carregarCondicoes } from '../lib/composicoes';
@@ -215,6 +216,13 @@ export function NovoOrcamento() {
           </div>
         </div>
       </div>
+      {estado.tipo ? (
+        <AnotacoesVisita tipo={estado.tipo} respostas={estado.respostas}
+          aoPreencher={(r) => setEstado((e) => ({ ...e, respostas: r }))}
+          aoContexto={(c) => { if (c.necessidade && !necessidade) setNecessidade(c.necessidade); if (c.local && !local) setLocal(c.local); }} />
+      ) : params.get('visita') && (
+        <div className="aviso info" style={{ marginBottom: 12 }}><Icone nome="varinha" /><span>Escolha o serviço abaixo. Depois é só ditar ou escrever o que viu na visita, e o orçamento se preenche.</span></div>
+      )}
       <OrcamentoGerador
         estado={estado} setEstado={setEstado} precos={dados.precos} contexto={contexto} podeFinanceiro={podeFinanceiro}
         acao={(o) => (

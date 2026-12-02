@@ -17,6 +17,12 @@ export default defineConfig({
         background_color: '#FFFFFF',
         display: 'standalone',
         start_url: '/',
+        // Atalhos ao segurar o ícone no celular: orçamento na visita, agenda e avisos.
+        shortcuts: [
+          { name: 'Orçamento na visita', short_name: 'Orçamento', url: '/orcamento?visita=1', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+          { name: 'Agenda', short_name: 'Agenda', url: '/agenda', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+          { name: 'Recebi um pagamento', short_name: 'Recebi', url: '/recebimentos', icons: [{ src: 'icon-192.png', sizes: '192x192' }] },
+        ],
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

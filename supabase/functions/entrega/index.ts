@@ -73,7 +73,7 @@ async function email(db: SupabaseClient, c: Record<string, unknown>) {
   if (link.error) return json({ erro: link.error.message }, 409);
   const url = `${c.origem}/e/${link.data as string}`;
   const empresa = ((await db.rpc('empresa_publica')).data ?? {}) as Empresa;
-  const { html, texto } = montarEmail(c.mensagem as string, url, empresa, c.convite !== false, 'Baixar os documentos');
+  const { html, texto } = montarEmail(c.mensagem as string, url, empresa, c.convite !== false, 'Baixar os documentos', 'entrega');
 
   // Anexa quando cabem; senão o cliente baixa pelo botão.
   const anexos: { filename: string; content: string; contentType?: string }[] = [];

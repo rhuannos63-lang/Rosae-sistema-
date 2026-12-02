@@ -2897,3 +2897,20 @@ button.bi-faixa-item:hover { background: var(--verde-tinta); }
 .f-d61_90 { background: #c5603a; }
 .f-d90 { background: var(--desfavoravel); }
 @media print { .relatorio-fin .card { break-inside: avoid; box-shadow: none; } .sem-impressao { display: none !important; } }
+
+/* Fase 5: orçamento na visita (celular primeiro). */
+.visita { margin-bottom: 16px; display: grid; gap: 12px; border-color: var(--verde-claro, var(--linha)); }
+.visita-cab { display: flex; gap: 12px; align-items: flex-start; }
+.visita-cab h2 { margin: 0 0 2px; }
+.visita-cab p { margin: 0; }
+.visita-icone { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--verde-tinta); color: var(--verde-escuro, var(--verde)); }
+.visita textarea { font-size: 1rem; min-height: 110px; }
+.visita-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.visita-acoes label.btn-secundario { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; align-self: stretch; padding: 10px 16px; border: 1px solid var(--linha-forte); border-radius: var(--raio-p, 10px); font-weight: 600; }
+.btn-secundario.gravando { border-color: var(--desfavoravel); color: var(--desfavoravel); animation: pulsar 1.2s ease-in-out infinite; }
+@keyframes pulsar { 50% { box-shadow: 0 0 0 5px var(--erro-fundo); } }
+@media (max-width: 720px) {
+  .visita-acoes > * { flex: 1 1 auto; justify-content: center; }
+  .visita-acoes .spacer { display: none; }
+  .visita-acoes .btn-primario { flex-basis: 100%; padding: 14px; font-size: 1rem; }
+}
