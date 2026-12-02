@@ -76,7 +76,7 @@ const G: Guia[] = [
       { titulo: 'Escolha um ou mais serviços', texto: 'Projeto estrutural, arquitetônico, reforço, reforma, construção, regularização, laudo ou perícia. Toque em vários para juntar tudo na mesma proposta.' },
       { titulo: 'Informe o cliente', texto: 'Já cadastrado ou Novo cliente.', alvo: 'Novo cliente' },
       { titulo: 'Responda e veja o preço mudar', texto: 'Área, complexidade, prazo: o valor é recalculado a cada resposta.' },
-      { titulo: 'Compare os pacotes', texto: 'Segurança, Tranquilidade e Exclusividade, com o que cada um inclui. Confira a margem estimada.' },
+      { titulo: 'Compare os pacotes', texto: 'Essencial, Completo e Premium, com o que cada um inclui. Confira a margem estimada.' },
       { titulo: 'Marque as condições do local', texto: 'Em reforço, reforma e construção: escada, elevador, aclive, condomínio, imóvel ocupado. O acréscimo entra numa linha própria.' },
       { titulo: 'Defina o seu preço, se quiser', texto: '“Definir meu preço” troca o valor calculado pelo seu, e as parcelas acompanham.' },
       { titulo: 'Gere a proposta', texto: 'Ela abre pronta para editar direto na página e emitir.' },

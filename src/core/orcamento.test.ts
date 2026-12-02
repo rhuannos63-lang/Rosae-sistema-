@@ -24,8 +24,8 @@ describe('orçamento automático', () => {
     expect(a).toBeLessThan(b);
     expect(b).toBeLessThan(c);
     expect(o.principal.numero).toBe(3);
-    expect(o.conteudo.opcoes?.find((x) => x.principal)?.nome).toBe('Exclusividade');
-    expect(o.conteudo.opcoes?.find((x) => x.recomendado)?.nome).toBe('Tranquilidade');
+    expect(o.conteudo.opcoes?.find((x) => x.principal)?.nome).toBe('Premium');
+    expect(o.conteudo.opcoes?.find((x) => x.recomendado)?.nome).toBe('Completo');
   });
 
   it('projeto estrutural: m² × preço × fator e mínimo', () => {

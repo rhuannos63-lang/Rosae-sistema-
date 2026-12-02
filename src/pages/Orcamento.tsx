@@ -311,7 +311,7 @@ export function PrecosOrcamento() {
           {exemplo.pacotes.map((p) => (
             <div key={p.numero} className="destino"><span>{p.nome}</span><b className="num">{(p.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></div>
           ))}
-          {podeFinanceiro && <div className="destino"><span>Margem estimada (Tranquilidade)</span><b className="num">{exemplo.analise.margem_pct.toFixed(0)}%</b></div>}
+          {podeFinanceiro && <div className="destino"><span>Margem estimada (Completo)</span><b className="num">{exemplo.analise.margem_pct.toFixed(0)}%</b></div>}
           <div className="destino"><span>Prazo</span><b>{exemplo.conteudo.prazo_total_dias} dias</b></div>
         </aside>
       </div>
