@@ -58,6 +58,7 @@ export const DEPARTAMENTOS: Departamento[] = [
     subpastas: [
       { para: '/recebimentos', rotulo: 'Contratos e recebimentos', icone: 'caixa', descricao: 'Quanto fechou em cada orçamento e quanto de fato entrou.' },
       { para: '/financeiro', rotulo: 'Pagar e receber', icone: 'financeiro', descricao: 'Lançamentos, parcelas, baixas e situação de cada conta.' },
+      { para: '/relatorios/financeiro', rotulo: 'Relatórios', icone: 'grafico', descricao: 'Resultado mês a mês, por categoria e por obra, idade das contas e quem deve.' },
       { para: '/contas', rotulo: 'Contas bancárias', icone: 'contas', descricao: 'Saldos, extrato e transferências entre contas.' },
       { para: '/notas', rotulo: 'Notas fiscais', icone: 'documento', descricao: 'Importar XML de NF-e e transformar em contas a pagar.' },
       { para: '/planejador', rotulo: 'Planejador', icone: 'planejador', descricao: 'Metas, previsão de caixa e retiradas.' },

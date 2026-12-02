@@ -44,6 +44,8 @@ export type Negocio = {
   valor: number; desde: string; dias: number; telefone: string | null;
   abrir: string; passo: Passo | null; alertas: Alerta[]; atrasado: boolean; quente: boolean;
   oportunidadeId: string | null; propostaId: string | null; versaoAprovadaId: string | null; obraId: string | null; aditivos: number;
+  /** Cadastro do cliente (para excluir um cliente lançado errado direto do funil). */
+  pessoaId?: string | null;
   /** Quando o cliente aceitou (para o fechado no mês). */
   aceitoEm: string | null;
 };
@@ -179,6 +181,7 @@ export function montarFunil(
       chave: op && p && varias ? `${op.id}:${p.id}` : op?.id ?? p!.id, fase, cliente, titulo: p?.titulo ?? op?.titulo ?? '', codigo: p?.codigo ?? op?.codigo ?? '',
       servico: op?.tipo_servico ?? null, valor, desde, dias: n, telefone, abrir, passo, alertas, atrasado, quente,
       oportunidadeId: op?.id ?? null, propostaId: p?.id ?? null, versaoAprovadaId: p?.versao_aprovada_id ?? null, obraId: obra?.id ?? null,
+      pessoaId: op?.pessoa_id ?? p?.pessoa_id ?? null,
       aditivos: obra ? aditivos.get(obra.id) ?? 0 : 0,
       aceitoEm: sit === 'aprovada' ? p!.aprovada_em ?? p!.atualizado_em : null,
     });

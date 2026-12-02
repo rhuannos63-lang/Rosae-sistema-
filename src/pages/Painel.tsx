@@ -17,6 +17,7 @@ import { LinhaPendencia, usePendencias } from './Pendencias';
 import { Faisca, Medidor, NumeroAnimado } from '../components/graficos';
 import { formatarCompacto } from '../core/graficos';
 import { FluxoCaixa, ParaOndeFoi, ProjecaoCaixa } from './PainelGraficos';
+import { ObrasEmAndamento, ProximosVencimentos } from '../components/PainelOperacao';
 
 type Comercial = { enviadas: number; em_negociacao: number; aprovadas_periodo: number; recusadas_periodo: number; rascunhos: number; oportunidades_abertas: number; acoes_atrasadas: number; cliques_whatsapp: number; formularios: number };
 type Indicadores = Record<string, string | number | boolean | null | Comercial> & { sem_permissao?: boolean; gerencial?: boolean; comercial?: Comercial | null };
@@ -172,6 +173,7 @@ function ConteudoPainel({ ind, serie, qs, rotulo, tipo, inicio, fim, aoAbrirMes,
         <Kpi rotulo="Obras ativas" valor={String(n(ind.obras_ativas))} para="/obras" />
         <KpisComerciais c={ind.comercial} />
         <div className="aviso info" style={{ gridColumn: '1 / -1' }}>Os números financeiros aparecem só para quem tem acesso ao financeiro.</div>
+        <div style={{ gridColumn: '1 / -1' }}><ObrasEmAndamento /></div>
       </div>
     );
   }
@@ -224,9 +226,14 @@ function ConteudoPainel({ ind, serie, qs, rotulo, tipo, inicio, fim, aoAbrirMes,
       <div className="card section">
         <div className="card-titulo">
           <h2>Pendências</h2>
-          <Link to="/pendencias" className="small">Ver todas</Link>
+          <span className="row" style={{ gap: 12 }}><Link to="/pendencias?aba=chamados" className="small">Chamados das obras</Link><Link to="/pendencias" className="small">Ver todas</Link></span>
         </div>
         <ResumoPendencias />
+      </div>
+
+      <div className="grid bi-linha section">
+        <ObrasEmAndamento />
+        <ProximosVencimentos />
       </div>
 
       <div className="grid bi-linha section">

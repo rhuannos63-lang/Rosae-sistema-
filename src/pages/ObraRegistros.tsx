@@ -7,6 +7,7 @@ import { useConsulta, ok, novaChave } from '../lib/consulta';
 import { Ajuda, Carregando, Erro, Modal, Vazio, useToast } from '../components/ui';
 import { Icone } from '../components/Icone';
 import { BotaoExcluir } from '../components/Excluir';
+import { HistoricoChamado, RegistrarChamado } from '../components/Chamados';
 import { formatarData, formatarDataHora, hoje } from '../core/datas';
 import {
   RESPONSAVEL_PENDENCIA, TIPO_PENDENCIA, TIPO_REGISTRO,
@@ -238,8 +239,9 @@ function ListaPendencias({ pendencias, nome, aoMudar }: { pendencias: Pendencia[
   const toast = useToast();
   const [erro, setErro] = useState<string | null>(null);
   const [verTodas, setVerTodas] = useState(false);
+  const [registrar, setRegistrar] = useState<Pendencia | null>(null);
   async function mudar(p: Pendencia, estado: Pendencia['estado']) {
-    const resolucao = estado === 'aberta' ? null : window.prompt(estado === 'resolvida' ? 'Como foi resolvida?' : 'Motivo do cancelamento:');
+    const resolucao = estado === 'aberta' ? null : window.prompt('Motivo do cancelamento:');
     if (estado !== 'aberta' && !resolucao?.trim()) return;
     const r = await supabase.from('pendencia').update({ estado, resolucao }).eq('id', p.id);
     if (r.error) return setErro(mensagemErro(r.error));
@@ -263,27 +265,30 @@ function ListaPendencias({ pendencias, nome, aoMudar }: { pendencias: Pendencia[
               </div>
               <b>{p.titulo}</b>
               {p.descricao && <div className="small">{p.descricao}</div>}
+              {p.estado === 'aberta' && p.acao && <div className="small chamado-acao"><Icone nome="seta" /> Próxima ação: <b>{p.acao}</b></div>}
               {p.estado !== 'aberta' && <div className="small muted">{p.estado === 'resolvida' ? 'Resolvida' : 'Cancelada'} em {formatarDataHora(p.resolvida_em)}: {p.resolucao}</div>}
+              {verTodas && <HistoricoChamado id={p.id} />}
               <div className="row" style={{ marginTop: 6 }}>
                 {p.estado === 'aberta' ? (
-                  <><button className="btn-secundario" onClick={() => mudar(p, 'resolvida')}><Icone nome="check" /> Resolver</button><button className="btn-link" onClick={() => mudar(p, 'cancelada')}>Cancelar</button></>
+                  <><button className="btn-secundario" onClick={() => setRegistrar(p)}><Icone nome="check" /> Registrar o que foi feito</button><button className="btn-link" onClick={() => mudar(p, 'cancelada')}>Cancelar</button></>
                 ) : <button className="btn-link" onClick={() => mudar(p, 'aberta')}>Reabrir</button>}
               </div>
             </li>
           ))}
         </ul>
       )}
+      {registrar && <RegistrarChamado chamado={registrar} aoFechar={() => setRegistrar(null)} aoSalvar={() => { setRegistrar(null); aoMudar(); }} />}
     </div>
   );
 }
 
 function PendenciaForm({ obraId, servicos, etapas, aoFechar, aoSalvar }: { obraId: string; servicos: Item[]; etapas: Etapa[]; aoFechar: () => void; aoSalvar: () => void }) {
-  const [f, setF] = useState({ titulo: '', descricao: '', tipo: 'pendencia' as Pendencia['tipo'], prioridade: 'media' as Pendencia['prioridade'], responsavel: 'rosae' as Pendencia['responsavel'], prazo: '', servico_id: '', etapa_id: '' });
+  const [f, setF] = useState({ titulo: '', descricao: '', tipo: 'pendencia' as Pendencia['tipo'], prioridade: 'media' as Pendencia['prioridade'], responsavel: 'rosae' as Pendencia['responsavel'], prazo: '', servico_id: '', etapa_id: '', acao: '' });
   const [erro, setErro] = useState<string | null>(null);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
-    const r = await supabase.from('pendencia').insert({ ...f, obra_id: obraId, titulo: f.titulo.trim(), descricao: f.descricao.trim() || null, prazo: f.prazo || null, servico_id: f.servico_id || null, etapa_id: f.etapa_id || null });
+    const r = await supabase.from('pendencia').insert({ ...f, obra_id: obraId, titulo: f.titulo.trim(), descricao: f.descricao.trim() || null, acao: f.acao.trim() || null, prazo: f.prazo || null, servico_id: f.servico_id || null, etapa_id: f.etapa_id || null });
     if (r.error) return setErro(mensagemErro(r.error));
     aoSalvar();
   }
@@ -292,6 +297,7 @@ function PendenciaForm({ obraId, servicos, etapas, aoFechar, aoSalvar }: { obraI
       rodape={<><button type="button" className="btn-secundario" onClick={aoFechar}>Cancelar</button><button className="btn-primario" form="form-pend">Salvar</button></>}>
       <form id="form-pend" className="stack" onSubmit={salvar}>
         <label className="campo">O que precisa ser feito<input value={f.titulo} onChange={(e) => set('titulo', e.target.value)} required /></label>
+        <label className="campo">Próxima ação (opcional)<input value={f.acao} onChange={(e) => set('acao', e.target.value)} placeholder="Ex.: chamar o eletricista na quinta" /></label>
         <div className="grid grid-3">
           <label className="campo">Tipo<select value={f.tipo} onChange={(e) => set('tipo', e.target.value as Pendencia['tipo'])}>{Object.entries(TIPO_PENDENCIA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label className="campo">Com quem<select value={f.responsavel} onChange={(e) => set('responsavel', e.target.value as Pendencia['responsavel'])}>{Object.entries(RESPONSAVEL_PENDENCIA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>

@@ -74,6 +74,8 @@ export type Conteudo = {
   opcoes?: OpcaoProposta[];
   condicao_especial?: string;
   prazo_total_dias?: number | null;
+  /** Prazo que o sistema sugeriu (quando o Rhuann escreve o próprio). */
+  prazo_sugerido_dias?: number | null;
   // Data prevista para começar (AAAA-MM-DD). Com ela, o cronograma mostra as datas de cada etapa e da entrega.
   data_inicio?: string | null;
   // Selos da capa e condições gerais: começam com a sugestão do sistema e podem ser editados, incluídos ou tirados.
@@ -582,6 +584,12 @@ export function textoParcelamento(c: Pick<Conteudo, 'pagamento'>): string | null
 }
 
 const SERVICOS_DE_OBRA = ['reforma', 'construcao', 'reforco', 'gestao'];
+/** O cliente terá portal de acompanhamento? Só obra (reforma, construção, gestão). Sem tipo definido, mantém o texto de antes. */
+export function propostaComPortal(c: Partial<Pick<Conteudo, 'tipo_servico' | 'gerador'>>): boolean {
+  const tipo = (c.gerador?.tipo ?? c.tipo_servico ?? '').toLowerCase();
+  if (!tipo) return true;
+  return ['reforma', 'construcao', 'construção', 'gestao', 'gestão', 'obra'].some((t) => tipo.includes(t)) && !/refor[cç]o/.test(tipo);
+}
 /** Compromissos sugeridos para o tipo de serviço (o engenheiro edita na página). */
 export function compromissosPadrao(c: Pick<Conteudo, 'tipo_servico' | 'gerador'>): string[] {
   const tipo = c.gerador?.tipo ?? c.tipo_servico ?? '';
@@ -763,8 +771,8 @@ export function tirarPacote(c: Conteudo, nome: string): Conteudo {
 }
 
 /** Selos da capa sugeridos pelo sistema (quando você ainda não editou). */
-export function selosPadrao(c: Pick<Conteudo, 'garantia'>): string[] {
-  return ['Responsabilidade técnica com ART', 'Acompanhamento pelo portal', c.garantia ? 'Garantia por escrito' : 'Escopo detalhado', 'Normas ABNT'];
+export function selosPadrao(c: Pick<Conteudo, 'garantia'> & Partial<Pick<Conteudo, 'tipo_servico' | 'gerador'>>): string[] {
+  return ['Responsabilidade técnica com ART', propostaComPortal(c) ? 'Acompanhamento pelo portal' : 'Entrega digital com ART', c.garantia ? 'Garantia por escrito' : 'Escopo detalhado', 'Normas ABNT'];
 }
 
 /** Condições gerais sugeridas (a validade é sempre a primeira e acompanha a data de emissão). */

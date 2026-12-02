@@ -1,10 +1,10 @@
 // Avisos no celular e no computador (notificação do aplicativo instalado).
 // - chave: devolve a chave pública do servidor (cria na primeira vez e guarda no banco).
-// - aceites: avisa todos os aparelhos cadastrados sobre propostas aceitas que ainda não foram
-//   avisadas. Pode ser chamada por qualquer um (a página do cliente chama logo após o aceite):
-//   só avisa aceites reais do banco, uma vez cada.
-// - agenda: chamada a cada 15 minutos (GitHub Actions). Manda o resumo do dia, os lembretes das
-//   tarefas com hora e os atrasos novos. O banco decide o que é novo: cada aviso sai uma vez só.
+// - push / agenda / aceites: o banco gera os avisos que estiverem na hora (agenda, recebimentos e
+//   contas que vencem, atrasos, aceites de proposta), guarda na central (sino do sistema) e esta
+//   função manda por push os que ainda não foram enviados. Chamada pelo relógio do banco (pg_cron,
+//   a cada 5 min), pelo GitHub (reserva) e pela página do cliente logo após o aceite. Qualquer um
+//   pode chamar: só sai o que o banco decidir que é novo, uma vez cada.
 // - teste: manda um aviso de teste para os aparelhos de quem está logado.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { enviarAviso, gerarChavesVapid, type Aviso, type ChavesVapid } from '../_shared/webpush.ts';
@@ -55,56 +55,30 @@ async function enviarPara(adm: SupabaseClient, lista: Inscr[], aviso: Aviso): Pr
   return ok;
 }
 
-const dataBR = (iso: string) => iso.slice(0, 10).split('-').reverse().slice(0, 2).join('/');
-const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-
-async function avisarAceites(adm: SupabaseClient): Promise<Response> {
-  const desde = new Date(Date.now() - 2 * 86_400_000).toISOString();
-  const { data: eventos } = await adm.from('proposta_evento').select('id, proposta_id, versao_id, nome, em').eq('tipo', 'aceita').gte('em', desde).order('em').limit(20);
-  if (!eventos?.length) return json({ avisados: 0 });
-  const { data: ja } = await adm.from('push_avisado').select('evento_id').in('evento_id', eventos.map((e) => e.id));
-  const feitos = new Set((ja ?? []).map((x) => Number(x.evento_id)));
-  const pendentes = eventos.filter((e) => !feitos.has(Number(e.id)));
-  if (!pendentes.length) return json({ avisados: 0 });
-  const { data: inscr } = await adm.from('push_assinatura').select('id, endpoint, p256dh, auth, falhas');
-  let avisados = 0;
-  for (const e of pendentes) {
-    // Marca antes de enviar: se duas chamadas chegarem juntas, só uma avisa.
-    const marca = await adm.from('push_avisado').insert({ evento_id: e.id });
-    if (marca.error) continue;
-    const [{ data: p }, { data: v }] = await Promise.all([
-      adm.from('proposta').select('id, codigo, titulo, tipo').eq('id', e.proposta_id).maybeSingle(),
-      adm.from('proposta_versao').select('valor_total').eq('id', e.versao_id).maybeSingle(),
-    ]);
-    const valor = v ? Number(v.valor_total) : 0;
-    const quem = (e.nome as string | null)?.trim() || 'O cliente';
-    const { data: reserva } = await adm.rpc('agenda_reserva', { p_proposta: e.proposta_id });
-    const r = reserva as { inicio: string | null; fim: string | null } | null;
-    const naAgenda = r?.inicio && r.fim ? ` Entrou na agenda de ${dataBR(r.inicio)} a ${dataBR(r.fim)}.` : '';
-    const aviso: Aviso = {
-      titulo: p?.tipo === 'aditivo' ? 'Aditivo aceito' : 'Proposta aceita',
-      corpo: `${quem} aceitou ${p ? `${p.codigo} · ${p.titulo}` : 'uma proposta'}${valor > 0 ? ` (${brl(valor)})` : ''}.${naAgenda}`,
-      url: p ? `/propostas/${p.id}` : '/propostas',
-      tag: `aceite-${e.id}`,
-    };
-    const n = await enviarPara(adm, (inscr ?? []) as Inscr[], aviso);
-    await adm.from('push_avisado').update({ enviados: n }).eq('evento_id', e.id);
-    avisados += 1;
-  }
-  return json({ avisados });
-}
-
-async function avisarAgenda(adm: SupabaseClient): Promise<Response> {
-  const { data: inscr } = await adm.from('push_assinatura').select('id, endpoint, p256dh, auth, falhas');
-  // Sem aparelho com avisos ligados: não gasta os avisos do dia (saem quando alguém ligar).
-  if (!inscr?.length) return json({ avisos: 0, aparelhos: 0 });
-  const { data, error } = await adm.rpc('agenda_avisos_a_enviar');
+/**
+ * Gera os avisos que estiverem na hora (o banco guarda na central e decide o que é novo) e manda
+ * por push os que ainda não foram enviados. Sem aparelho com push ligado, os avisos ficam só na
+ * central (sino do sistema) e não são reenviados depois.
+ */
+async function gerarEEnviar(adm: SupabaseClient): Promise<Response> {
+  const g = await adm.rpc('avisos_gerar');
+  if (g.error) throw new Error(g.error.message);
+  const { data: pend, error } = await adm.rpc('avisos_para_push');
   if (error) throw new Error(error.message);
-  const avisos = (data ?? []) as { chave: string; titulo: string; corpo: string; url: string }[];
+  const avisos = (pend ?? []) as { id: number; chave: string; tipo: string; titulo: string; corpo: string | null; url: string | null }[];
+  if (!avisos.length) return json({ gerados: g.data ?? 0, enviados: 0 });
+  const { data: inscr } = await adm.from('push_assinatura').select('id, endpoint, p256dh, auth, falhas');
+  let enviados = 0;
   for (const a of avisos) {
-    await enviarPara(adm, inscr as Inscr[], { titulo: a.titulo, corpo: a.corpo, url: a.url, tag: a.chave.startsWith('resumo:') ? 'resumo' : a.chave });
+    // Marca antes de enviar: duas chamadas juntas não mandam o mesmo aviso duas vezes.
+    const marca = await adm.from('aviso').update({ push_em: new Date().toISOString() }).eq('id', a.id).is('push_em', null).select('id');
+    if (marca.error || !marca.data?.length) continue;
+    if (!inscr?.length) continue;
+    enviados += await enviarPara(adm, inscr as Inscr[], {
+      titulo: a.titulo, corpo: a.corpo ?? '', url: a.url ?? '/', tag: a.tipo === 'resumo' ? 'resumo' : a.chave,
+    });
   }
-  return json({ avisos: avisos.length, aparelhos: inscr.length });
+  return json({ gerados: g.data ?? 0, avisos: avisos.length, enviados, aparelhos: inscr?.length ?? 0 });
 }
 
 Deno.serve(async (req) => {
@@ -114,8 +88,8 @@ Deno.serve(async (req) => {
   try {
     const corpo = await req.json().catch(() => ({}));
     if (corpo.acao === 'chave') return json({ publica: (await chaves(adm)).publica });
-    if (corpo.acao === 'aceites') return await avisarAceites(adm);
-    if (corpo.acao === 'agenda') return await avisarAgenda(adm);
+    // 'push' (relógio do banco), 'agenda' (GitHub, reserva) e 'aceites' (página do cliente) fazem o mesmo.
+    if (corpo.acao === 'push' || corpo.acao === 'agenda' || corpo.acao === 'aceites') return await gerarEEnviar(adm);
     if (corpo.acao === 'teste') {
       const auth = req.headers.get('authorization') ?? '';
       if (!auth.startsWith('Bearer ')) return json({ erro: 'Faça login.' }, 401);

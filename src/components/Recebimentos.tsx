@@ -6,8 +6,8 @@ import { supabase, mensagemErro } from '../lib/supabase';
 import { useConsulta, ok, novaChave } from '../lib/consulta';
 import { Ajuda, CampoValor, Erro, Modal, useToast } from './ui';
 import { Icone } from './Icone';
-import { doBanco, formatar, paraBanco, type Centavos } from '../core/dinheiro';
-import { formatarData, hoje, somarDias } from '../core/datas';
+import { dividirEmParcelas, doBanco, formatar, paraBanco, type Centavos } from '../core/dinheiro';
+import { formatarData, hoje, somarDias, somarMeses } from '../core/datas';
 import type { ContaBancaria, VMovimento } from '../lib/tipos';
 import { agruparRecebimentos, faltaReceber, percentualRecebido } from '../core/recebimentos';
 
@@ -16,7 +16,7 @@ export type Contrato = {
   obra_id: string | null; obra_codigo: string | null; obra_nome: string | null;
   data_fechamento: string | null; valor_orcamento: number | string; aditivos: number | string; fechado: number | string;
   recebido: number | string; falta_receber: number | string; previsto_aberto: number | string; previsto_vencido: number | string;
-  ultimo_recebimento: string | null;
+  ultimo_recebimento: string | null; ajustado?: boolean;
 };
 
 export async function carregarContratos(): Promise<Contrato[]> {
@@ -123,6 +123,7 @@ export function NumerosContrato({ c, compacto }: { c: Contrato; compacto?: boole
 export function QuadroRecebido({ propostaId, obraId, aoMudar, compacto }: { propostaId?: string | null; obraId?: string | null; aoMudar?: () => void; compacto?: boolean }) {
   const toast = useToast();
   const [aberto, setAberto] = useState(false);
+  const [ajustar, setAjustar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const { dados, recarregar } = useConsulta(async () => {
     const lista = await carregarContratos();
@@ -153,8 +154,12 @@ export function QuadroRecebido({ propostaId, obraId, aoMudar, compacto }: { prop
     <div className="card">
       <div className="topo" style={{ marginBottom: 10 }}>
         <h2>Fechado × recebido <Ajuda>Fechado é o valor do orçamento aceito mais os aditivos aceitos. Recebido é só o dinheiro que você registrou como entrado: o aceite da proposta não conta como recebido. A previsão das parcelas da proposta serve de lembrete e é abatida a cada recebimento.</Ajuda></h2>
-        <button className="btn-primario" onClick={() => setAberto(true)}><Icone nome="mais" /> Registrar recebimento</button>
+        <div className="row" style={{ gap: 6 }}>
+          <button className="btn-secundario" onClick={() => setAjustar(true)} title="Mudou o valor, já recebeu por fora ou mudou as parcelas"><Icone nome="editar" /> Ajustar negociação</button>
+          <button className="btn-primario" onClick={() => setAberto(true)}><Icone nome="mais" /> Registrar recebimento</button>
+        </div>
       </div>
+      {ajustar && <AjustarRecebiveis contrato={c} aoFechar={() => setAjustar(false)} aoSalvar={() => { setAjustar(false); recarregar(); aoMudar?.(); }} />}
       <NumerosContrato c={c} compacto={compacto} />
       {grupos.length > 0 && (
         <div className="tabela-wrap" style={{ marginTop: 14 }}>
@@ -240,5 +245,137 @@ export function BotaoRecebimento({ obraId, propostaId, aoMudar, rotulo = 'Regist
           aoSalvar={(id) => { setEscolhido(null); setAberto(false); aoMudar?.(id); }} />
       )}
     </>
+  );
+}
+
+type Situacao = { recebido: number | string; abertas: { id: string; valor: number | string; vencimento: string; descricao: string }[]; ajustes: { em: string; motivo: string | null; antes: number; depois: number }[] };
+type LinhaParcela = { valor: Centavos | null; vencimento: string };
+const INTERVALOS: [string, string][] = [['mensal', 'Todo mês'], ['15', 'A cada 15 dias'], ['7', 'Toda semana']];
+
+function gerarParcelas(falta: Centavos, n: number, primeira: string, intervalo: string): LinhaParcela[] {
+  if (falta <= 0 || n < 1) return [];
+  const valores = dividirEmParcelas(falta, Math.min(120, n));
+  return valores.map((v, i) => ({ valor: v, vencimento: intervalo === 'mensal' ? somarMeses(primeira, i) : somarDias(primeira, i * Number(intervalo)) }));
+}
+
+/**
+ * "Ajustar negociação": quando o combinado mudou (valor diferente, já recebeu parte por fora, outro
+ * número de parcelas ou outras datas), refaz a previsão num passo. O que já foi recebido nunca muda
+ * e a previsão anterior fica guardada no histórico.
+ */
+export function AjustarRecebiveis({ contrato, aoFechar, aoSalvar }: { contrato: Contrato; aoFechar: () => void; aoSalvar: () => void }) {
+  const toast = useToast();
+  const obraId = contrato.obra_id;
+  const sit = useConsulta(async () => (obraId ? (ok(await supabase.rpc('recebiveis_da_obra', { p_obra: obraId })) as Situacao) : null), [obraId]);
+  const contas = useConsulta(async () => ok(await supabase.from('conta_bancaria').select('*').eq('ativa', true).order('ordem')) as ContaBancaria[], []);
+  const recebidoAtual = doBanco(contrato.recebido);
+  const [total, setTotal] = useState<Centavos | null>(doBanco(contrato.fechado));
+  const [jaRecebi, setJaRecebi] = useState<Centavos | null>(recebidoAtual);
+  const [dataRec, setDataRec] = useState(hoje());
+  const [conta, setConta] = useState('');
+  const [n, setN] = useState(1);
+  const [primeira, setPrimeira] = useState(somarDias(hoje(), 7));
+  const [intervalo, setIntervalo] = useState('mensal');
+  const [linhas, setLinhas] = useState<LinhaParcela[] | null>(null);
+  const [motivo, setMotivo] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [chave] = useState(novaChave);
+
+  const falta = Math.max(0, (total ?? 0) - (jaRecebi ?? 0));
+  // Ao abrir: as parcelas em aberto de hoje, para editar a partir delas.
+  const abertas = sit.dados?.abertas ?? null;
+  if (linhas === null && abertas) {
+    setLinhas(abertas.map((a) => ({ valor: doBanco(a.valor), vencimento: a.vencimento })));
+    setN(Math.max(1, abertas.length));
+    if (abertas[0]) setPrimeira(abertas[0].vencimento);
+  }
+  const lista = linhas ?? [];
+  const soma = lista.reduce((s, l) => s + (l.valor ?? 0), 0);
+  const fecha = soma === falta;
+  const refazer = (nn = n, pri = primeira, iv = intervalo) => setLinhas(gerarParcelas(falta, nn, pri, iv));
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    if (!obraId) return setErro('Registre um primeiro recebimento (ou converta o orçamento em obra) para ajustar a previsão.');
+    if ((jaRecebi ?? 0) < recebidoAtual) return setErro(`Já há ${formatar(recebidoAtual)} registrado. Para diminuir, use "Desfazer" no recebimento lançado errado.`);
+    if (!fecha) return setErro(`As parcelas somam ${formatar(soma)}, mas faltam ${formatar(falta)}. Toque em "Dividir igual" ou corrija os valores.`);
+    if (lista.some((l) => !l.valor || l.valor <= 0 || !l.vencimento)) return setErro('Cada parcela precisa de valor e data.');
+    if ((jaRecebi ?? 0) > recebidoAtual && dataRec > hoje()) return setErro('A data do que já recebeu não pode ser no futuro.');
+    setSalvando(true);
+    const r = await supabase.rpc('ajustar_recebiveis_obra', {
+      p_obra: obraId,
+      p: {
+        total: paraBanco(total ?? 0), ja_recebido: paraBanco(jaRecebi ?? 0), data_recebido: dataRec, conta_id: conta || contas.dados?.[0]?.id || null,
+        parcelas: lista.map((l) => ({ valor: paraBanco(l.valor ?? 0), vencimento: l.vencimento })), motivo: motivo.trim() || null, chave,
+      },
+    });
+    setSalvando(false);
+    if (r.error) return setErro(mensagemErro(r.error));
+    toast(`Negociação ajustada: ${formatar(total ?? 0)} no total, ${lista.length} parcela(s) a receber. A previsão anterior ficou guardada.`);
+    aoSalvar();
+  }
+
+  return (
+    <Modal titulo="Ajustar negociação" largo aoFechar={aoFechar}
+      rodape={<><button type="button" className="btn-secundario" onClick={aoFechar}>Cancelar</button><button className="btn-primario" form="form-ajuste" disabled={salvando || !obraId}>{salvando ? 'Salvando…' : 'Salvar ajuste'}</button></>}>
+      <form id="form-ajuste" className="stack" onSubmit={salvar}>
+        <div className="aviso info"><span><b>{contrato.titulo}</b>{contrato.cliente ? ` · ${contrato.cliente}` : ''}<br />Hoje: fechado {formatar(doBanco(contrato.fechado))} · recebido {formatar(recebidoAtual)} · falta {formatar(faltaReceber(contrato))}</span></div>
+        {!obraId && <div className="aviso"><Icone nome="alerta" /><span>Este orçamento ainda não virou obra. Registre o primeiro recebimento e depois ajuste aqui.</span></div>}
+        <div className="grid grid-2">
+          <label className="campo">Valor total combinado<CampoValor valor={total} aoMudar={(v) => { setTotal(v); }} obrigatorio /></label>
+          <label className="campo">Já recebi no total<CampoValor valor={jaRecebi} aoMudar={setJaRecebi} obrigatorio /></label>
+        </div>
+        {(jaRecebi ?? 0) > recebidoAtual && (
+          <div className="grid grid-2">
+            <label className="campo">Quando recebeu os {formatar((jaRecebi ?? 0) - recebidoAtual)} que faltam registrar<input type="date" value={dataRec} max={hoje()} onChange={(e) => setDataRec(e.target.value || hoje())} /></label>
+            {(contas.dados?.length ?? 0) > 1 ? (
+              <label className="campo">Em qual conta<select value={conta || contas.dados?.[0]?.id || ''} onChange={(e) => setConta(e.target.value)}>
+                {(contas.dados ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              </select></label>
+            ) : <span />}
+          </div>
+        )}
+        <div className="ajuste-falta"><span>Falta receber</span><b className="num">{formatar(falta)}</b></div>
+        <div className="campo">
+          Em quantas vezes
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {[1, 2, 3, 4, 5, 6, 10, 12].map((x) => <button key={x} type="button" className={`chip-link${n === x ? ' ativo' : ''}`} onClick={() => { setN(x); refazer(x); }}>{x === 1 ? 'À vista' : `${x}x`}</button>)}
+            <input type="number" min={1} max={120} value={n} aria-label="Outro número de parcelas" style={{ width: 70 }} onChange={(e) => { const x = Math.max(1, Math.min(120, Number(e.target.value) || 1)); setN(x); refazer(x); }} />
+          </div>
+        </div>
+        <div className="grid grid-2">
+          <label className="campo">Primeira parcela em<input type="date" value={primeira} onChange={(e) => { const d = e.target.value || hoje(); setPrimeira(d); refazer(n, d); }} /></label>
+          <label className="campo">Intervalo<select value={intervalo} onChange={(e) => { setIntervalo(e.target.value); refazer(n, primeira, e.target.value); }}>
+            {INTERVALOS.map(([k, r]) => <option key={k} value={k}>{r}</option>)}
+          </select></label>
+        </div>
+        {lista.length > 0 && (
+          <div className="ajuste-parcelas">
+            {lista.map((l, i) => (
+              <div key={i} className="ajuste-parcela">
+                <span className="muted small num">{i + 1}ª</span>
+                <CampoValor valor={l.valor} aoMudar={(v) => setLinhas(lista.map((x, j) => (j === i ? { ...x, valor: v } : x)))} />
+                <input type="date" value={l.vencimento} onChange={(e) => setLinhas(lista.map((x, j) => (j === i ? { ...x, vencimento: e.target.value } : x)))} />
+                <button type="button" className="btn-link" aria-label="Tirar esta parcela" onClick={() => setLinhas(lista.filter((_, j) => j !== i))}><Icone nome="fechar" /></button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="row" style={{ gap: 8 }}>
+          <span className={`selo ${fecha ? 'ok' : 'alerta'}`}>{fecha ? 'Parcelas fecham o que falta' : `Parcelas somam ${formatar(soma)} de ${formatar(falta)}`}</span>
+          <span className="spacer" />
+          {!fecha && <button type="button" className="btn-link" onClick={() => refazer()}>Dividir igual</button>}
+          <button type="button" className="btn-link" onClick={() => setLinhas([...lista, { valor: Math.max(0, falta - soma) || null, vencimento: lista.length ? somarMeses(lista[lista.length - 1].vencimento, 1) : primeira }])}><Icone nome="mais" /> Parcela</button>
+        </div>
+        <label className="campo">O que mudou (opcional)<input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: desconto combinado, pagou parte em dinheiro, mudou para 3x…" /></label>
+        {(sit.dados?.ajustes.length ?? 0) > 0 && (
+          <p className="muted small" style={{ margin: 0 }}>Ajustes anteriores: {sit.dados!.ajustes.slice(0, 3).map((a) => `${formatarData(a.em.slice(0, 10))} (${formatar(doBanco(a.antes))} → ${formatar(doBanco(a.depois))})`).join(' · ')}</p>
+        )}
+        <p className="muted small" style={{ margin: 0 }}>O que já foi recebido não muda. A previsão anterior fica guardada no histórico da obra.</p>
+        <Erro mensagem={erro} />
+      </form>
+    </Modal>
   );
 }

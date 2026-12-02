@@ -7,6 +7,7 @@ import { Topo } from '../components/Layout';
 import { Ajuda, CampoValor, Carregando, Dinheiro, Erro, Modal, Vazio, useToast } from '../components/ui';
 import { Icone } from '../components/Icone';
 import { BotaoExcluir } from '../components/Excluir';
+import { useAuth } from '../auth/AuthProvider';
 import { doBanco, formatar, paraBanco, type Centavos } from '../core/dinheiro';
 import { FASES, FASES_ATIVAS, NOME_FASE, ordenar, resumir, type FaseFunil, type Negocio } from '../core/funil';
 import { carregarFunil, converterEmObra } from '../lib/funil';
@@ -55,7 +56,9 @@ export function Comercial() {
   const [rodando, setRodando] = useState<string | null>(null);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const largo = typeof window !== 'undefined' && window.innerWidth > 860;
-  const { dados, erro, carregando } = useConsulta(() => carregarFunil(), []);
+  const { dados, erro, carregando, recarregar } = useConsulta(() => carregarFunil(), []);
+  const [excluir, setExcluir] = useState<Negocio | null>(null);
+  const { ehAdmin } = useAuth();
   const estadosOp = useConsulta(async () => ok(await supabase.from('estado_funil').select('*').eq('ativo', true).order('ordem')) as EstadoFunil[], []);
 
   const negocios = dados?.negocios ?? [];
@@ -107,11 +110,14 @@ export function Comercial() {
         )}
         <span className="muted small">{ver === 'ativos' ? `${n.dias === 0 ? 'hoje' : `há ${n.dias} d`} nesta fase` : NOME_FASE[n.fase]}{n.servico ? ` · ${n.servico}` : ''}</span>
       </button>
-      {n.passo && ver === 'ativos' && (
-        <button className="negocio-passo" disabled={rodando === n.chave} onClick={() => fazer(n)}>
-          {rodando === n.chave ? 'Criando a obra…' : n.passo.rotulo} <Icone nome="seta" />
-        </button>
-      )}
+      <div className="negocio-acoes">
+        {n.passo && ver === 'ativos' && (
+          <button className="negocio-passo" disabled={rodando === n.chave} onClick={() => fazer(n)}>
+            {rodando === n.chave ? 'Criando a obra…' : n.passo.rotulo} <Icone nome="seta" />
+          </button>
+        )}
+        {ehAdmin && <button className="negocio-excluir" title="Excluir (lançado errado)" aria-label={`Excluir ${n.cliente}`} onClick={() => setExcluir(n)}><Icone nome="lixeira" /></button>}
+      </div>
     </div>
   );
 
@@ -121,10 +127,8 @@ export function Comercial() {
         <MenuAcoes>
           <button role="menuitem" onClick={() => setSite(true)}><Icone nome="link" /> Formulário do site</button>
         </MenuAcoes>
-        <MenuAcoes texto={<><Icone nome="mais" /> Novo</>} rotulo="Novo">
-          <button role="menuitem" onClick={() => setNova(true)}><Icone nome="pessoas" /> Contato</button>
-          <Link role="menuitem" to="/orcamento"><Icone nome="varinha" /> Orçamento</Link>
-        </MenuAcoes>
+        <button className="btn-secundario" onClick={() => setNova(true)}><Icone nome="pessoas" /> Novo cliente</button>
+        <Link className="btn-primario" to="/orcamento"><Icone nome="varinha" /> Novo orçamento</Link>
       </Topo>
       <div className="grid grid-kpi" style={{ marginBottom: 14 }}>
         <div className="kpi"><div className="rotulo">Em negociação</div><div className="valor"><Dinheiro valor={resumo.emAberto} /></div><div className="det">{resumo.porFase.contato.qtd + resumo.porFase.orcamento.qtd + resumo.porFase.enviada.qtd} negócio(s) abertos</div></div>
@@ -201,7 +205,32 @@ export function Comercial() {
       </div>
       {nova && <OportunidadeForm estados={estadosOp.dados ?? []} aoFechar={() => setNova(false)} aoSalvar={(id) => { setNova(false); navegar(`/comercial/${id}`); }} />}
       {site && <FormularioSite aoFechar={() => setSite(false)} />}
+      {excluir && <ExcluirNegocio n={excluir} aoFechar={() => setExcluir(null)} aoExcluir={() => { setExcluir(null); void recarregar(); }} />}
     </>
+  );
+}
+
+/** Excluir direto do funil: só o negócio, ou o cliente inteiro (lançado errado). Tudo vai para a lixeira e pode voltar. */
+function ExcluirNegocio({ n, aoFechar, aoExcluir }: { n: Negocio; aoFechar: () => void; aoExcluir: () => void }) {
+  const alvoNegocio = n.oportunidadeId ? { tabela: 'oportunidade', id: n.oportunidadeId } : n.propostaId ? { tabela: 'proposta', id: n.propostaId } : null;
+  return (
+    <Modal titulo={`Excluir ${n.cliente}`} aoFechar={aoFechar} rodape={<button className="btn-link" onClick={aoFechar}>Cancelar</button>}>
+      <div className="stack">
+        <p style={{ margin: 0 }}>O que você quer tirar do sistema? Tudo vai para a lixeira (Empresa › Lixeira) e pode ser restaurado.</p>
+        {alvoNegocio && (
+          <div className="excluir-opcao">
+            <div><b>Só este negócio</b><div className="muted small">{n.titulo || n.codigo}. O cadastro do cliente continua.</div></div>
+            <BotaoExcluir tabela={alvoNegocio.tabela} id={alvoNegocio.id} nome={n.titulo || n.codigo || 'Negócio'} rotulo="Excluir negócio" aoExcluir={aoExcluir} />
+          </div>
+        )}
+        {n.pessoaId && (
+          <div className="excluir-opcao">
+            <div><b>O cliente inteiro</b><div className="muted small">Cadastro de {n.cliente} e tudo ligado a ele (negócios, propostas). Use quando o cliente foi lançado errado.</div></div>
+            <BotaoExcluir tabela="pessoa" id={n.pessoaId} nome={n.cliente} rotulo="Excluir cliente" aoExcluir={aoExcluir} />
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }
 

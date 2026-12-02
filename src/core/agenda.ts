@@ -269,3 +269,55 @@ export function resumoDoDia(eventos: Evento[], dia: string): { total: number; fe
     pagar: doDia.filter((e) => e.fonte === 'pagar' && !e.feito).reduce((t, e) => t + (e.valor ?? 0), 0),
   };
 }
+
+// ---------------------------------------------------------------------
+// Horas: quanto cada serviço/tarefa ocupa no período (para estipular e conferir a carga).
+// ---------------------------------------------------------------------
+export type HorasItem = { chave: string; titulo: string; fonte: Fonte; cor: string; dias: number; horas: number; link?: string };
+
+/** Dias úteis (segunda a sexta) entre duas datas, inclusive. */
+export function diasUteis(de: string, ate: string): number {
+  if (ate < de) return 0;
+  let n = 0;
+  for (let d = de; d <= ate; d = somarDiasIso(d, 1)) {
+    const [a, m, dd] = d.split('-').map(Number);
+    const dow = new Date(Date.UTC(a, m - 1, dd)).getUTCDay();
+    if (dow !== 0 && dow !== 6) n += 1;
+  }
+  return n;
+}
+function somarDiasIso(iso: string, n: number): string {
+  const [a, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/**
+ * Horas de cada item no período [de, ate]:
+ * - com hora de início e fim: a diferença (tarefas, reuniões, visitas);
+ * - trabalhos reservados e etapas de obra (vários dias): dias úteis no período × jornada.
+ * Vencimentos, validades e materiais não ocupam horas.
+ */
+export function horasDoPeriodo(eventos: Evento[], de: string, ate: string, jornada = 8): { itens: HorasItem[]; total: number; capacidade: number } {
+  const mapa = new Map<string, HorasItem>();
+  for (const e of eventos) {
+    if (!['tarefa', 'etapa'].includes(e.fonte)) continue;
+    const ini = e.inicio > de ? e.inicio : de;
+    const fim = e.fim < ate ? e.fim : ate;
+    if (fim < ini) continue;
+    let horas = 0; let dias = 0;
+    if (e.hora && e.horaFim && e.inicio === e.fim) {
+      horas = Math.max(0, (minutos(e.horaFim) - minutos(e.hora)) / 60);
+      dias = 1;
+    } else if (e.fonte === 'etapa' || e.cor === 'trabalho' || e.inicio !== e.fim) {
+      dias = diasUteis(ini, fim);
+      horas = dias * jornada;
+    } else continue;
+    if (horas <= 0) continue;
+    const chave = `${e.fonte}:${e.ref}`;
+    const x = mapa.get(chave);
+    if (x) { x.horas += horas; x.dias += dias; }
+    else mapa.set(chave, { chave, titulo: e.titulo, fonte: e.fonte, cor: e.cor, dias, horas, link: e.link });
+  }
+  const itens = [...mapa.values()].sort((a, b) => b.horas - a.horas);
+  return { itens, total: itens.reduce((s, i) => s + i.horas, 0), capacidade: diasUteis(de, ate) * jornada };
+}

@@ -1,6 +1,6 @@
 // Envio de e-mail pelo Resend: montagem da mensagem e leitura das respostas do provedor.
 // Sem acesso a banco: tudo aqui é testável sem rede.
-import { conviteHtml, conviteTexto } from './convite.ts';
+import { conviteHtml, conviteTexto, normalizarInstagram, type Momento } from './convite.ts';
 
 export const EMAIL_VALIDO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export type Estado = 'enviando' | 'enviado' | 'entregue' | 'devolvido' | 'falhou';
@@ -31,9 +31,11 @@ export type Empresa = { nome?: string | null; telefone?: string | null; email?: 
 
 /** HTML simples e compatível com os principais leitores de e-mail, com o botão do link da proposta
  * e, quando `convite` não é false, o convite para conhecer o site e o Instagram da empresa. */
-export function montarEmail(mensagem: string, link: string, e: Empresa, convite = true, botao = 'Aceitar ou pedir ajuste'): { html: string; texto: string } {
+export function montarEmail(mensagem: string, link: string, e: Empresa, convite = true, botao = 'Aceitar ou pedir ajuste', momento: Momento = 'proposta'): { html: string; texto: string } {
   const nome = e.nome || 'ROSAE Engenharia & Estruturas';
-  const rodape = [e.responsavel, nome, e.telefone, e.email, e.site].filter(Boolean) as string[];
+  // Assinatura de engenheiro: o Instagram entra como parte do cartão, não como pedido.
+  const insta = convite ? normalizarInstagram(e.instagram?.trim() ? e.instagram : '@eng.rhuannrosa')?.arroba : null;
+  const rodape = [e.responsavel, nome, e.telefone, e.email, e.site, insta ? `Instagram ${insta}` : null].filter(Boolean) as string[];
   const paragrafos = mensagem.trim().split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${escapar(p).replace(/\n/g, '<br>')}</p>`).join('');
   const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f4f5f0;font-family:Arial,Helvetica,sans-serif;color:#1f2417">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f0;padding:24px 12px"><tr><td align="center">
@@ -42,10 +44,10 @@ export function montarEmail(mensagem: string, link: string, e: Empresa, convite 
 <tr><td style="padding:24px 28px;font-size:15px;line-height:1.55">${paragrafos}
 <p style="margin:22px 0"><a href="${escapar(link)}" style="display:inline-block;background:#5b6b2e;color:#ffffff;text-decoration:none;font-weight:bold;padding:13px 22px;border-radius:999px">${escapar(botao)}</a></p>
 </td></tr>
-${convite ? conviteHtml(e) : ''}
+${convite ? conviteHtml(e, undefined, momento) : ''}
 <tr><td style="padding:16px 28px;border-top:1px solid #e2e4da;font-size:12px;color:#6b705e">${rodape.map(escapar).join(' · ')}${e.frase ? `<br><i>${escapar(e.frase)}</i>` : ''}</td></tr>
 </table></td></tr></table></body></html>`;
-  const blocoConvite = convite ? conviteTexto(e) : '';
+  const blocoConvite = convite ? conviteTexto(e, momento) : '';
   const texto = `${mensagem.trim()}\n\n${botao}:\n${link}${blocoConvite ? `\n\n${blocoConvite}` : ''}\n\n${rodape.join(' · ')}`;
   return { html, texto };
 }

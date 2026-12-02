@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { supabase, mensagemErro } from '../lib/supabase';
 import { urlAssinada } from '../lib/arquivos';
@@ -22,7 +22,9 @@ export function Financeiro() {
   const [busca, setBusca] = useState('');
   const [escopo, setEscopo] = useState<'' | Escopo>('');
   const [novo, setNovo] = useState(false);
+  const [baixar, setBaixar] = useState<VParcela | null>(null);
   const navegar = useNavigate();
+  const resumo = useConsulta(async () => ok(await supabase.from('v_parcela').select('tipo, saldo, vencimento').in('situacao', ['aberta', 'parcial', 'vencida']).eq('cancelado', false)) as Pick<VParcela, 'tipo' | 'saldo' | 'vencimento'>[], []);
   const mudar = (k: string, v: string) => { const p = new URLSearchParams(params); p.set(k, v); setParams(p, { replace: true }); };
 
   const { dados, erro, carregando, recarregar } = useConsulta(async () => {
@@ -45,12 +47,28 @@ export function Financeiro() {
   const totalValor = somar(lista.map((p) => doBanco(p.valor)));
   const totalSaldo = somar(lista.map((p) => doBanco(p.saldo)));
   const rotuloTipo = tipo === 'receber' ? 'a receber' : 'a pagar';
+  const h = hoje();
+  const faixa = useMemo(() => {
+    const l = (resumo.dados ?? []).filter((p) => p.tipo === tipo);
+    const soma = (f: (v: string) => boolean) => somar(l.filter((p) => f(p.vencimento)).map((p) => doBanco(p.saldo)));
+    return { vencido: soma((v) => v < h), hoje: soma((v) => v === h), semana: soma((v) => v > h && v <= somarDias(h, 7)), total: soma(() => true) };
+  }, [resumo.dados, tipo, h]);
+  const agrupar = situacao === 'abertas' || situacao === 'proximos';
+  const grupo = (v: string) => (v < h ? 'Vencidas' : v === h ? 'Vencem hoje' : v <= somarDias(h, 7) ? 'Próximos 7 dias' : v <= somarDias(h, 30) ? 'Próximos 30 dias' : 'Depois');
+  const recarregarTudo = () => { recarregar(); resumo.recarregar(); };
 
   return (
     <>
       <Topo titulo="Financeiro" sub="Contas a receber e a pagar, com parcelas.">
+        <Link className="btn-secundario" to="/relatorios/financeiro"><Icone nome="grafico" /> Relatórios</Link>
         <button className="btn-primario" onClick={() => setNovo(true)}><Icone nome="mais" /> Nova conta {rotuloTipo}</button>
       </Topo>
+      <div className="bi-faixa card fin-faixa" style={{ '--colunas': 4 } as React.CSSProperties}>
+        <button className={`bi-faixa-item${situacao === 'vencida' ? ' ativo' : ''}`} onClick={() => mudar('situacao', 'vencida')}><span className="bi-faixa-rotulo">Vencido</span><b className={`num ${faixa.vencido > 0 ? 'desfavoravel' : ''}`}>{formatar(faixa.vencido)}</b><span className="bi-faixa-det">{faixa.vencido > 0 ? (tipo === 'receber' ? 'cobrar agora' : 'pagar agora') : 'nada vencido'}</span></button>
+        <button className={`bi-faixa-item${situacao === 'proximos' ? ' ativo' : ''}`} onClick={() => mudar('situacao', 'proximos')}><span className="bi-faixa-rotulo">Vence hoje</span><b className="num">{formatar(faixa.hoje)}</b></button>
+        <button className={`bi-faixa-item${situacao === 'proximos' ? ' ativo' : ''}`} onClick={() => mudar('situacao', 'proximos')}><span className="bi-faixa-rotulo">Próximos 7 dias</span><b className="num">{formatar(faixa.semana)}</b></button>
+        <button className={`bi-faixa-item${situacao === 'abertas' ? ' ativo' : ''}`} onClick={() => mudar('situacao', 'abertas')}><span className="bi-faixa-rotulo">Total {rotuloTipo}</span><b className="num">{formatar(faixa.total)}</b></button>
+      </div>
       <div className="card">
         <div className="row" style={{ marginBottom: 12 }}>
           <div className="segmentado" role="group" aria-label="Tipo">
@@ -84,11 +102,15 @@ export function Financeiro() {
             <div className="tabela-wrap so-desktop">
               <table className="tabela">
                 <thead>
-                  <tr><th>Vencimento</th><th>Descrição</th><th>{tipo === 'receber' ? 'Cliente' : 'Favorecido'}</th><th>Obra / empresa</th><th className="right">Valor</th><th className="right">Saldo</th><th>Situação</th></tr>
+                  <tr><th>Vencimento</th><th>Descrição</th><th>{tipo === 'receber' ? 'Cliente' : 'Favorecido'}</th><th>Obra / empresa</th><th className="right">Valor</th><th className="right">Saldo</th><th>Situação</th><th /></tr>
                 </thead>
                 <tbody>
-                  {visiveis.map((p) => (
-                    <tr key={p.id} className="clicavel" onClick={() => navegar(`/financeiro/${p.lancamento_id}`)}>
+                  {visiveis.map((p, i) => (
+                    <Fragment key={p.id}>
+                    {agrupar && (i === 0 || grupo(visiveis[i - 1].vencimento) !== grupo(p.vencimento)) && (
+                      <tr className="fin-grupo"><td colSpan={8}>{grupo(p.vencimento)}</td></tr>
+                    )}
+                    <tr className="clicavel" onClick={() => navegar(`/financeiro/${p.lancamento_id}`)}>
                       <td className="num">{formatarData(p.vencimento)}</td>
                       <td>
                         {p.descricao}{p.total_parcelas > 1 && <span className="muted"> · {p.numero}/{p.total_parcelas}</span>}
@@ -99,13 +121,17 @@ export function Financeiro() {
                       <td className="right"><Dinheiro valor={doBanco(p.valor)} /></td>
                       <td className="right"><Dinheiro valor={doBanco(p.saldo)} /></td>
                       <td><span className={`selo ${SITUACAO[p.situacao].classe}`}>{SITUACAO[p.situacao].rotulo}</span></td>
+                      <td className="right">{p.situacao !== 'liquidada' && doBanco(p.saldo) > 0 && (
+                        <button className="btn-secundario btn-baixa" onClick={(e) => { e.stopPropagation(); setBaixar(p); }}><Icone nome="check" /> {p.tipo === 'receber' ? 'Recebi' : 'Paguei'}</button>
+                      )}</td>
                     </tr>
+                    </Fragment>
                   ))}
                   <tr className="total">
                     <td colSpan={4}>{lista.length} parcela(s)</td>
                     <td className="right"><Dinheiro valor={totalValor} /></td>
                     <td className="right"><Dinheiro valor={totalSaldo} /></td>
-                    <td />
+                    <td /><td />
                   </tr>
                 </tbody>
               </table>
@@ -130,7 +156,8 @@ export function Financeiro() {
           </>
         )}
       </div>
-      {novo && <LancamentoForm tipo={tipo} aoFechar={() => setNovo(false)} aoSalvar={(id) => { setNovo(false); recarregar(); navegar(`/financeiro/${id}`); }} />}
+      {novo && <LancamentoForm tipo={tipo} aoFechar={() => setNovo(false)} aoSalvar={(id) => { setNovo(false); recarregarTudo(); navegar(`/financeiro/${id}`); }} />}
+      {baixar && <LiquidarModal parcela={baixar} aoFechar={() => setBaixar(null)} aoSalvar={() => { setBaixar(null); recarregarTudo(); }} />}
     </>
   );
 }

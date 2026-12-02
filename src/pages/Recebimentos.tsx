@@ -5,7 +5,7 @@ import { useConsulta } from '../lib/consulta';
 import { Topo } from '../components/Layout';
 import { Ajuda, Carregando, Erro, Vazio } from '../components/ui';
 import { Icone } from '../components/Icone';
-import { BotaoRecebimento, carregarContratos, RegistrarRecebimento, type Contrato } from '../components/Recebimentos';
+import { AjustarRecebiveis, BotaoRecebimento, carregarContratos, RegistrarRecebimento, type Contrato } from '../components/Recebimentos';
 import { doBanco, formatar, somar } from '../core/dinheiro';
 import { formatarData } from '../core/datas';
 import { faltaReceber, percentualRecebido } from '../core/recebimentos';
@@ -17,6 +17,7 @@ export function Recebimentos() {
   const [filtro, setFiltro] = useState<Filtro>('abertos');
   const [busca, setBusca] = useState('');
   const [registrar, setRegistrar] = useState<Contrato | null>(null);
+  const [ajustar, setAjustar] = useState<Contrato | null>(null);
 
   const todos = dados ?? [];
   const lista = useMemo(() => {
@@ -67,10 +68,13 @@ export function Recebimentos() {
                         <div className="barra-meta" style={{ marginTop: 6, maxWidth: 260 }}><div style={{ width: `${Math.min(pct, 100)}%` }} /></div>
                         <div className="muted small">{pct}% recebido{c.ultimo_recebimento ? ` · último em ${formatarData(c.ultimo_recebimento)}` : ''}{vencido > 0 ? ` · ${formatar(vencido)} previsto já venceu` : ''}</div>
                       </td>
-                      <td className="right num">{formatar(doBanco(c.fechado))}{doBanco(c.aditivos) > 0 && <div className="muted small">com aditivos</div>}</td>
+                      <td className="right num">{formatar(doBanco(c.fechado))}{c.ajustado ? <div className="muted small">combinado</div> : doBanco(c.aditivos) > 0 && <div className="muted small">com aditivos</div>}</td>
                       <td className="right num">{formatar(doBanco(c.recebido))}</td>
                       <td className="right num"><b>{formatar(faltaReceber(c))}</b></td>
-                      <td className="right"><button className="btn-secundario" onClick={() => setRegistrar(c)}><Icone nome="mais" /> Recebimento</button></td>
+                      <td className="right"><div className="row" style={{ gap: 6, justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+                        <button className="btn-secundario" onClick={() => setRegistrar(c)}><Icone nome="mais" /> Recebimento</button>
+                        <button className="btn-secundario" title="Mudou o valor, já recebeu por fora ou mudou as parcelas" onClick={() => setAjustar(c)}><Icone nome="editar" /> Ajustar</button>
+                      </div></td>
                     </tr>
                   );
                 })}
@@ -79,6 +83,7 @@ export function Recebimentos() {
           </div>
         )}
       </div>
+      {ajustar && <AjustarRecebiveis contrato={ajustar} aoFechar={() => setAjustar(null)} aoSalvar={() => { setAjustar(null); recarregar(); }} />}
       {registrar && <RegistrarRecebimento contrato={registrar} aoFechar={() => setRegistrar(null)} aoSalvar={() => { setRegistrar(null); recarregar(); }} />}
     </>
   );

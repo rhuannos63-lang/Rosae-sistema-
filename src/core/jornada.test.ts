@@ -60,3 +60,21 @@ describe('jornada', () => {
     expect(Math.round(fases[2].progresso)).toBe(50);
   });
 });
+
+describe('portal só para obra', () => {
+  it('reforma, construção e gestão têm portal; projeto, laudo e reforço não', async () => {
+    const { temPortal } = await import('./jornada');
+    expect(temPortal('reforma')).toBe(true);
+    expect(temPortal('construcao')).toBe(true);
+    expect(temPortal('projeto')).toBe(false);
+    expect(temPortal('laudo')).toBe(false);
+    expect(temPortal('reforco')).toBe(false);
+  });
+  it('texto da proposta segue o tipo', async () => {
+    const { propostaComPortal } = await import('./proposta');
+    expect(propostaComPortal({ gerador: { tipo: 'reforma' } as never })).toBe(true);
+    expect(propostaComPortal({ gerador: { tipo: 'projeto_estrutural' } as never })).toBe(false);
+    expect(propostaComPortal({ tipo_servico: 'Reforço estrutural' })).toBe(false);
+    expect(propostaComPortal({})).toBe(true);
+  });
+});

@@ -35,6 +35,7 @@ const Agenda = preguicoso(() => import('./pages/Agenda'), 'Agenda');
 const Biblioteca = preguicoso(() => import('./pages/Biblioteca'), 'Biblioteca');
 const Planejador = preguicoso(() => import('./pages/Planejador'), 'Planejador');
 const Recebimentos = preguicoso(() => import('./pages/Recebimentos'), 'Recebimentos');
+const RelatorioFinanceiro = preguicoso(() => import('./pages/RelatorioFinanceiro'), 'RelatorioFinanceiro');
 const Clausulas = preguicoso(() => import('./pages/ObraContrato'), 'Clausulas');
 const ContratoImprimir = preguicoso(() => import('./pages/ObraContrato'), 'ContratoImprimir');
 const FichaAtual = preguicoso(() => import('./pages/Fichas'), 'FichaAtual');
@@ -104,6 +105,7 @@ function Rotas() {
             {podeFinanceiro && <Route path="contas" element={<Contas />} />}
             {podeFinanceiro && <Route path="planejador" element={<Planejador />} />}
             {podeFinanceiro && <Route path="recebimentos" element={<Recebimentos />} />}
+            {podeFinanceiro && <Route path="relatorios/financeiro" element={<RelatorioFinanceiro />} />}
             {ehAdmin && <Route path="configuracoes" element={<Configuracoes />} />}
             {ehAdmin && <Route path="lixeira" element={<Lixeira />} />}
             <Route path="*" element={<Navigate to="/" replace />} />

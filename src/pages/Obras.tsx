@@ -26,7 +26,7 @@ import { MenuAcoes } from '../components/MenuAcoes';
 import { ObraResumo } from '../components/ObraResumo';
 import { CicloObra } from '../components/CicloObra';
 import { EntregasObra } from '../components/EntregaDocumentos';
-import { perfilDaObra } from '../core/jornada';
+import { perfilDaObra, temPortal } from '../core/jornada';
 import { entregaPorDocumento } from '../core/entrega';
 import { NOME_TIPO, TIPOS, type TipoServico } from '../core/orcamento';
 
@@ -327,7 +327,7 @@ export function ObraDetalhe() {
       {ehAdm && <CicloObra obra={obra} podeFinanceiro={podeFinanceiro} aoMudar={recarregar} />}
 
       <nav className="abas-obra" aria-label="Seções da obra">
-        {abas.map(([k, rot]) => (
+        {abas.filter(([k]) => k !== 'portal' || aba === 'portal' || temPortal(perfilDaObra(obra.tipo_servico, obra.tipo_servico))).map(([k, rot]) => (
           <button key={k} className={aba === k ? 'ativo' : ''} aria-current={aba === k ? 'page' : undefined} onClick={() => setParams(k === 'visao' ? {} : { aba: k }, { replace: true })}>{rot}</button>
         ))}
       </nav>

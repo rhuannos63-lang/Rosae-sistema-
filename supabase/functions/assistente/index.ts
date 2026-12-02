@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { cancelar, confirmar, conversar, textoDecisoes, type Dependencias } from '../_shared/assistente/nucleo.ts';
 import { CHAVES, lerConfig, montarModelo } from '../_shared/assistente/provedor.ts';
 import { lerNota, MIMES_NOTA } from '../_shared/assistente/nota.ts';
+import { camposValidos, lerVisita } from '../_shared/assistente/visita.ts';
 
 const URL = Deno.env.get('SUPABASE_URL')!;
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -60,6 +61,17 @@ Deno.serve(async (req) => {
         return json({ erro: 'Envie uma foto (JPG, PNG ou WEBP) ou um PDF de até 10 MB.' }, 400);
       }
       return json({ leitura: await lerNota(dep.modelo, { mime: String(a.mime), base64: a.base64 }) });
+    }
+    if (corpo.acao === 'ler_visita') {
+      if (!dep.modelo) return json({ erro: 'ia_desligada' }, 409);
+      const campos = camposValidos(corpo.campos);
+      const texto = String(corpo.texto ?? '').slice(0, 6000);
+      if (!campos) return json({ erro: 'Perguntas do orçamento inválidas.' }, 400);
+      const img = corpo.imagem;
+      const imagem = img && MIMES_IMAGEM.includes(img.mime) && typeof img.base64 === 'string' && img.base64.length < 7_000_000
+        ? { mime: String(img.mime), base64: img.base64 } : null;
+      if (!texto.trim() && !imagem) return json({ erro: 'Escreva ou dite as anotações da visita.' }, 400);
+      return json({ leitura: await lerVisita(dep.modelo, String(corpo.servico ?? '').slice(0, 80), campos, texto, imagem) });
     }
     if (corpo.acao === 'mensagem') {
       const texto = String(corpo.texto ?? '').slice(0, 4000);
