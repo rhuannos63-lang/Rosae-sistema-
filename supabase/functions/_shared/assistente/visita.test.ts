@@ -23,9 +23,9 @@ describe('IA na visita', () => {
     expect(props.piscina.type).toBe('boolean');
   });
   it('devolve a leitura da IA e erra com clareza quando ela não usa a ferramenta', async () => {
-    const ok: Modelo = { responder: async () => ({ texto: '', bruto: null, chamadas: [{ id: '1', nome: 'visita_lida', args: { respostas: { area: 120 }, incertos: [] } }] }) };
+    const ok: Modelo = { responder: () => Promise.resolve({ texto: '', bruto: null, chamadas: [{ id: '1', nome: 'visita_lida', args: { respostas: { area: 120 }, incertos: [] } }] }) };
     expect(await lerVisita(ok, 'Projeto estrutural', camposValidos(campos)!, '120 m2', null)).toEqual({ respostas: { area: 120 }, incertos: [] });
-    const nada: Modelo = { responder: async () => ({ texto: 'não sei', bruto: null, chamadas: [] }) };
+    const nada: Modelo = { responder: () => Promise.resolve({ texto: 'não sei', bruto: null, chamadas: [] }) };
     await expect(lerVisita(nada, 'x', camposValidos(campos)!, 'abc', null)).rejects.toThrow('não conseguiu');
   });
 });
