@@ -451,9 +451,11 @@ end $$;
 grant execute on function public.registrar_aceite_proposta(uuid, text, date) to authenticated;
 
 -- Propostas recusadas antes de hoje: ficam arquivadas também (com a data da última mudança).
+select set_config('rosae.so_nome', 'sim', false);
 update public.proposta set encerrada_em = coalesce(encerrada_em, atualizado_em),
        nao_aceita_motivo = coalesce(nao_aceita_motivo, 'Não informado')
  where estado = 'recusada';
+select set_config('rosae.so_nome', '', false);
 -- E o negócio delas deixa de pedir ação.
 update public.oportunidade o set proxima_acao = null, proxima_acao_data = null
  where o.proxima_acao_data is not null
