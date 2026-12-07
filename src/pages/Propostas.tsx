@@ -18,7 +18,7 @@ import {
   type Ambiente, type Conteudo, type Item, type ModeloServico,
   forcaDaProposta, CONDICOES_GERAIS_PADRAO, dataEntrega, datasDasEtapas, definirFimEtapa, incluirEtapa, moverEtapa, moverItem, mudarEtapa, selosPadrao, tirarEtapa,
 } from '../core/proposta';
-import { ESTADO_PROPOSTA, EVENTO_PROPOSTA, type EstadoProposta, type Proposta, type PropostaEvento, type PropostaVersao } from '../lib/tipos';
+import { ESTADO_PROPOSTA, EVENTO_PROPOSTA, nomeDaProposta, type EstadoProposta, type Proposta, type PropostaEvento, type PropostaVersao } from '../lib/tipos';
 import { COM_O_CLIENTE, SITUACAO_PROPOSTA, detalheComCliente, situacaoDa, type Situacao } from '../core/situacaoProposta';
 import { carregarPropostas, resumoPropostas } from '../lib/propostasSituacao';
 import { reajustarValor, textoReajuste } from '../core/negociacao';
@@ -27,8 +27,9 @@ import { estadoInicial, OrcamentoGerador, type EstadoGerador } from '../componen
 import { EncaixeAgenda, useFila } from '../components/EncaixeAgenda';
 import { carregarPrecos } from '../lib/orcamentoParametros';
 import { EnviarEmail, HistoricoEmails } from '../components/EnvioEmail';
-import { comConvite } from '../../supabase/functions/_shared/convite';
+import { assuntoEmail, mensagemEmail, mensagemWhatsApp } from '../core/mensagemProposta';
 import { NovoAditivo } from '../components/NovoAditivo';
+import { RespostaCliente } from '../components/RespostaCliente';
 import { QuadroRecebido } from '../components/Recebimentos';
 import { ContratoDoAceite } from '../components/ContratoDoAceite';
 import { baixarArquivo, compartilharArquivo, gerarPdfProposta, nomeDoPdf, paraBase64, tituloDaProposta } from '../lib/pdfProposta';
@@ -42,8 +43,8 @@ import { definirTotalItem, mudarItem as mudarItemConteudo, nomesPavimentos } fro
 
 type Filtro = 'com_cliente' | 'rascunho' | 'aprovada' | 'recusada' | 'todas' | Situacao;
 const FILTROS: { id: Filtro; rotulo: string }[] = [
-  { id: 'com_cliente', rotulo: 'Com o cliente' }, { id: 'rascunho', rotulo: 'Em preparo' }, { id: 'aprovada', rotulo: 'Aprovadas' },
-  { id: 'recusada', rotulo: 'Recusadas / perdidas' }, { id: 'todas', rotulo: 'Todas' },
+  { id: 'com_cliente', rotulo: 'Com o cliente' }, { id: 'rascunho', rotulo: 'Em preparo' }, { id: 'aprovada', rotulo: 'Aceitas' },
+  { id: 'recusada', rotulo: 'Não aceitas (arquivo)' }, { id: 'todas', rotulo: 'Todas' },
 ];
 
 export function Propostas() {
@@ -86,10 +87,10 @@ export function Propostas() {
       </Topo>
       {dados && (
         <div className="grid grid-kpi" style={{ marginBottom: 14 }}>
-          {kpi('com_cliente', 'Enviadas, sem aprovação', resumo.comCliente.qtd, resumo.comCliente.valor, detalheComCliente(resumo))}
+          {kpi('com_cliente', 'Aguardando resposta', resumo.comCliente.qtd, resumo.comCliente.valor, detalheComCliente(resumo))}
           {kpi('rascunho', 'Em preparo', resumo.rascunho.qtd, resumo.rascunho.valor, 'Ainda não enviadas')}
-          {kpi('aprovada', 'Aprovadas', resumo.aprovada.qtd, resumo.aprovada.valor, `${resumo.aprovadasMes} neste mês`)}
-          {kpi('recusada', 'Recusadas / perdidas', resumo.recusada.qtd, resumo.recusada.valor, 'Fora da conta em aberto')}
+          {kpi('aprovada', 'Aceitas', resumo.aprovada.qtd, resumo.aprovada.valor, `${resumo.aprovadasMes} neste mês`)}
+          {kpi('recusada', 'Não aceitas', resumo.recusada.qtd, resumo.recusada.valor, 'Arquivadas com o motivo, sem lembretes')}
         </div>
       )}
       <div className="card">
@@ -115,7 +116,7 @@ export function Propostas() {
         ) : (
           <div className="tabela-wrap">
             <table className="tabela">
-              <thead><tr><th>Proposta</th><th>Cliente</th><th>Situação</th><th>Interesse do cliente</th><th>Versão</th><th className="right">Valor</th><th></th></tr></thead>
+              <thead><tr><th>Proposta</th><th>Situação</th><th>{filtro === 'recusada' ? 'Por que não foi aceita' : 'Interesse do cliente'}</th><th>Versão</th><th className="right">Valor</th><th></th></tr></thead>
               <tbody>
                 {lista.map((p) => {
                   const u = [...p.versoes].sort((a, b) => b.numero - a.numero)[0];
@@ -127,13 +128,14 @@ export function Propostas() {
                   return (
                     <tr key={p.id} className="clicavel" onClick={() => navegar(`/propostas/${p.id}`)}>
                       <td>
-                        <b>{p.titulo}</b>
-                        <div className="muted small">{p.codigo}{p.proposta_origem_id && codigos.get(p.proposta_origem_id) ? ` · aditivo de ${codigos.get(p.proposta_origem_id)}` : ''}</div>
+                        <b>{nomeDaProposta(p)}</b>
+                        <div className="muted small">{p.titulo}{p.proposta_origem_id && codigos.get(p.proposta_origem_id) ? ` · aditivo de ${codigos.get(p.proposta_origem_id)}` : ''}</div>
                         {nAditivos.get(p.id) ? <span className="selo neutro" style={{ marginTop: 4 }}>+ {nAditivos.get(p.id)} aditivo(s)</span> : null}
                       </td>
-                      <td>{p.pessoa?.nome}</td>
                       <td><span className={`selo ${s.classe}`} title={s.dica}>{s.rotulo}</span></td>
-                      <td className="small"><Interesse p={p} aberta={COM_O_CLIENTE.includes(p.situacao)} validade={ue?.validade ?? null} /></td>
+                      <td className="small">{p.situacao === 'recusada'
+                        ? <span className="stack" style={{ gap: 2 }}><span>{p.nao_aceita_motivo ?? 'Motivo não informado'}</span>{p.nao_aceita_detalhe && <span className="muted">{p.nao_aceita_detalhe}</span>}{p.encerrada_em && <span className="muted">em {formatarData(p.encerrada_em)}</span>}</span>
+                        : <Interesse p={p} aberta={COM_O_CLIENTE.includes(p.situacao)} validade={ue?.validade ?? null} />}</td>
                       <td className="small">{u ? (p.situacao === 'revisando' && ue ? `v${ue.numero} com o cliente · v${u.numero} em preparo` : `v${u.numero}${u.emitida ? '' : ' (rascunho)'}`) : '—'}</td>
                       <td className="right"><Dinheiro valor={p.valor} /></td>
                       <td className="right">
@@ -237,16 +239,6 @@ export function PropostaEditor() {
 
   const situacao = situacaoDa({ estado: p.estado, versoes }, hoje());
 
-  async function mudarEstado(estado: EstadoProposta) {
-    setErro(null);
-    if (estado === 'recusada' && !window.confirm('Marcar esta proposta como recusada / perdida? Ela sai das propostas em aberto. Dá para reabrir depois.')) return;
-    const r = await supabase.from('proposta').update({ estado }).eq('id', p.id);
-    if (r.error) return setErro(mensagemErro(r.error));
-    if (p.oportunidade_id) await supabase.from('interacao').insert({ oportunidade_id: p.oportunidade_id, tipo: 'nota', texto: estado === 'recusada' ? `Proposta ${p.codigo} marcada como recusada / perdida.` : `Proposta ${p.codigo} reaberta.` });
-    toast(estado === 'recusada' ? 'Proposta marcada como recusada / perdida.' : 'Proposta reaberta.');
-    recarregar();
-  }
-
   async function duplicar() {
     const r = await supabase.rpc('duplicar_proposta', { p_proposta: p.id });
     if (r.error) return setErro(mensagemErro(r.error));
@@ -256,12 +248,10 @@ export function PropostaEditor() {
 
   return (
     <>
-      <Topo titulo={p.titulo} sub={<>{p.codigo} · {p.pessoa?.nome} · <span className={`selo ${SITUACAO_PROPOSTA[situacao].classe}`} title={SITUACAO_PROPOSTA[situacao].dica}>{SITUACAO_PROPOSTA[situacao].rotulo}</span>{dados.origem && <> · aditivo do orçamento <Link to={`/propostas/${dados.origem.id}`}>{dados.origem.codigo}</Link></>}</>}>
+      <Topo titulo={nomeDaProposta(p)} sub={<>{p.titulo} · {p.pessoa?.nome} · <span className={`selo ${SITUACAO_PROPOSTA[situacao].classe}`} title={SITUACAO_PROPOSTA[situacao].dica}>{SITUACAO_PROPOSTA[situacao].rotulo}</span>{dados.origem && <> · aditivo do orçamento <Link to={`/propostas/${dados.origem.id}`}>{dados.origem.codigo}</Link></>}</>}>
         <button className="btn-secundario" onClick={() => (p.oportunidade_id ? navegar(`/comercial/${p.oportunidade_id}`) : navegar('/propostas'))}><Icone nome="voltar" /> Voltar</button>
         <MenuAcoes>
           <button role="menuitem" onClick={duplicar}><Icone nome="documento" /> Duplicar</button>
-          {['rascunho', 'enviada', 'em_negociacao'].includes(p.estado) && <button role="menuitem" onClick={() => mudarEstado('recusada')}><Icone nome="voltar" /> Marcar como recusada / perdida</button>}
-          {p.estado === 'recusada' && <button role="menuitem" onClick={() => mudarEstado(versoes.some((x) => x.emitida) ? 'enviada' : 'rascunho')}><Icone nome="editar" /> Reabrir proposta</button>}
         </MenuAcoes>
         <BotaoExcluir tabela="proposta" id={p.id} nome={p.titulo} aoExcluir={() => navegar('/propostas')} />
         {p.estado === 'aprovada' && (p.tipo === 'proposta' || dados.origem) && (
@@ -276,8 +266,9 @@ export function PropostaEditor() {
             v{x.numero} {x.emitida ? (p.versao_aprovada_id === x.id ? '· aprovada' : '· emitida') : '· rascunho'}
           </button>
         ))}
-        {ultima?.emitida && p.estado !== 'aprovada' && <button className="btn-secundario" onClick={novaVersao}><Icone nome="editar" /> Editar (nova versão)</button>}
+        {ultima?.emitida && p.estado !== 'aprovada' && p.estado !== 'recusada' && <button className="btn-secundario" onClick={novaVersao}><Icone nome="editar" /> Editar (nova versão)</button>}
       </div>
+      <RespostaCliente p={p} emitida={versoes.some((x) => x.emitida)} aoMudar={recarregar} />
       <Erro mensagem={erro} />
       {!versao ? (
         <Vazio titulo="Sem versão"><button className="btn-primario" onClick={novaVersao}>Criar versão 1</button></Vazio>
@@ -872,9 +863,9 @@ function VersaoEmitida({ carga, versao, anterior, ehUltima, aoMudar, aoEditar }:
   const [erro, setErro] = useState<string | null>(null);
   const [comparar, setComparar] = useState(false);
   // Aditivo recém-criado chega com ?enviar=email: a janela do e-mail já abre.
-  const [email, setEmail] = useState(() => params.get('enviar') === 'email' && ehUltima && p.estado !== 'aprovada');
+  const [email, setEmail] = useState(() => params.get('enviar') === 'email' && ehUltima && p.estado !== 'aprovada' && p.estado !== 'recusada');
   // Vindo da lista ("Alterar valor"), a janela já abre; depois do reenvio, mostra o aviso do novo valor.
-  const [alterar, setAlterar] = useState(() => params.get('alterar') === 'valor' && ehUltima && p.estado !== 'aprovada');
+  const [alterar, setAlterar] = useState(() => params.get('alterar') === 'valor' && ehUltima && p.estado !== 'aprovada' && p.estado !== 'recusada');
   const [reenviada] = useState(() => (params.get('reenviada') && ehUltima ? params.get('reenviada') : null));
   const ehAditivo = p.tipo === 'aditivo';
   useEffect(() => {
@@ -889,7 +880,7 @@ function VersaoEmitida({ carga, versao, anterior, ehUltima, aoMudar, aoEditar }:
   const [verLink, setVerLink] = useState(false);
   const c = normalizar(versao.conteudo as Partial<Conteudo>);
   const eventos = carga.eventos.filter((e) => e.versao_id === versao.id);
-  const respostas = carga.eventos.filter((e) => ['aceita', 'ajuste_pedido', 'recusada'].includes(e.tipo));
+  const respostas = carga.eventos.filter((e) => ['aceita', 'aceite_registrado', 'ajuste_pedido', 'recusada', 'nao_aceita', 'reaberta'].includes(e.tipo));
   const vencida = versao.validade ? versao.validade < new Date().toISOString().slice(0, 10) : false;
   const doc: DadosDocumento = {
     codigo: p.codigo, tipo: p.tipo, titulo: p.titulo, versao: versao.numero, cliente: p.pessoa?.nome ?? '', emitida_em: versao.emitida_em,
@@ -905,13 +896,22 @@ function VersaoEmitida({ carga, versao, anterior, ehUltima, aoMudar, aoEditar }:
     return url;
   }
 
+  /** Dados das mensagens de envio: serviço, bairro, validade e quem assina. */
+  const dadosMensagem = (extra: { link?: string | null; comPdf?: boolean }) => ({
+    cliente: p.pessoa?.nome, titulo: p.titulo, local: c.local || carga.proposta.oportunidade?.local_obra, versao: versao.numero,
+    validade: versao.validade, aditivo: ehAditivo, responsavel: carga.empresa?.responsavel, empresa: carga.empresa, ...extra,
+  });
   /** Mensagem com o link da proposta e o convite para o site e o Instagram (aditivo vai sem convite). */
   function textoComLink(url: string): string {
-    const nome = p.pessoa?.nome?.split(' ')[0] ?? '';
-    return comConvite(
-      `Olá, ${nome}! Segue a proposta ${p.codigo} (versão ${versao.numero}) da ROSAE Engenharia: ${p.titulo}.\n\nPara ver todos os detalhes e responder, acesse:\n${url}`,
-      'Qualquer dúvida, estou à disposição.\nRhuann Rosa · ROSAE Engenharia & Estruturas',
-      ehAditivo ? null : carga.empresa);
+    return mensagemWhatsApp(dadosMensagem({ link: url }));
+  }
+
+  /** PDF baixado e mandado por outro caminho: conta como enviada (e os lembretes passam a contar daqui). */
+  async function jaEnviei() {
+    const r = await supabase.rpc('registrar_envio_proposta', { p_versao: versao.id, p_canal: 'manual', p_destinatario: null });
+    if (r.error) return setErro(mensagemErro(r.error));
+    toast('Marcada como enviada. Se o cliente não responder em 3 dias, aparece em Pendências.');
+    aoMudar();
   }
 
   /** Copia a mensagem pronta (link + convite) para colar no WhatsApp Web ou onde preferir, e marca como enviada. */
@@ -921,7 +921,7 @@ function VersaoEmitida({ carga, versao, anterior, ehUltima, aoMudar, aoEditar }:
     try { await navigator.clipboard.writeText(textoComLink(url)); } catch { return setErro('O navegador não deixou copiar. Use “Mandar só o link”.'); }
     const r = await supabase.rpc('registrar_envio_proposta', { p_versao: versao.id, p_canal: 'whatsapp', p_destinatario: p.pessoa?.telefone || null });
     if (r.error) return setErro(mensagemErro(r.error));
-    toast('Mensagem copiada com o link, o site e o Instagram. Cole na conversa do cliente.');
+    toast('Mensagem copiada com o link. Cole na conversa do cliente.');
     aoMudar();
   }
 
@@ -932,7 +932,7 @@ function VersaoEmitida({ carga, versao, anterior, ehUltima, aoMudar, aoEditar }:
     const destino = canal === 'whatsapp' ? p.pessoa?.telefone ?? '' : p.pessoa?.email ?? '';
     const alvo = canal === 'whatsapp'
       ? linkWhatsApp(destino, texto) ?? `https://wa.me/?text=${encodeURIComponent(texto)}`
-      : `mailto:${encodeURIComponent(destino)}?subject=${encodeURIComponent(`Proposta ${p.codigo} · ROSAE Engenharia`)}&body=${encodeURIComponent(texto)}`;
+      : `mailto:${encodeURIComponent(destino)}?subject=${encodeURIComponent(assuntoEmail({ codigo: p.codigo, titulo: p.titulo, local: c.local, aditivo: ehAditivo }))}&body=${encodeURIComponent(texto)}`;
     window.open(alvo, '_blank', 'noopener');
     const r = await supabase.rpc('registrar_envio_proposta', { p_versao: versao.id, p_canal: canal, p_destinatario: destino || null });
     if (r.error) return setErro(mensagemErro(r.error));
@@ -958,10 +958,7 @@ function VersaoEmitida({ carga, versao, anterior, ehUltima, aoMudar, aoEditar }:
     } finally { setGerando(null); }
   }
 
-  const textoPdf = () => comConvite(
-    `Olá, ${p.pessoa?.nome?.split(' ')[0] ?? ''}! Segue em anexo a proposta ${p.codigo} da ROSAE Engenharia: ${p.titulo}.\n\nPara aprovar, é só tocar em “Aceitar esta proposta” dentro do PDF.`,
-    'Qualquer dúvida, estou à disposição.\nRhuann Rosa · ROSAE Engenharia & Estruturas',
-    ehAditivo ? null : carga.empresa);
+  const textoPdf = () => mensagemWhatsApp(dadosMensagem({ link: link, comPdf: true }));
 
   /** Compartilha o arquivo pronto. No celular abre a lista de apps com o PDF anexado. */
   async function compartilharPdf(arquivo: { blob: Blob; nome: string }) {
@@ -1006,7 +1003,7 @@ function VersaoEmitida({ carga, versao, anterior, ehUltima, aoMudar, aoEditar }:
           {reenviada && (
             <div className="aviso ok" style={{ marginTop: 10 }}><Icone nome="check" /><span>Novo valor pronto na versão {versao.numero}{reenviada !== '1' ? ` (antes ${formatar(Number(reenviada))})` : ''}, com validade renovada. Agora envie ao cliente pelo WhatsApp ou e-mail aqui embaixo. O link antigo passa a avisar que existe uma versão mais nova.</span></div>
           )}
-          {ehUltima && p.estado !== 'aprovada' && (
+          {ehUltima && p.estado !== 'aprovada' && p.estado !== 'recusada' && (
             <div className="editar-emitida">
               <div>
                 <b>Negociou com o cliente?</b>
@@ -1026,7 +1023,7 @@ function VersaoEmitida({ carga, versao, anterior, ehUltima, aoMudar, aoEditar }:
             </div>
           )}
           <Erro mensagem={erro} />
-          {ehUltima && p.estado !== 'aprovada' && (
+          {ehUltima && p.estado !== 'aprovada' && p.estado !== 'recusada' && (
             <div className="stack" style={{ marginTop: 12 }}>
               <div className="row">
                 {ehAditivo && <button className="btn-primario" disabled={!!gerando} onClick={() => setEmail(true)}><Icone nome="documento" /> Enviar aditivo por e-mail</button>}
@@ -1044,9 +1041,12 @@ function VersaoEmitida({ carga, versao, anterior, ehUltima, aoMudar, aoEditar }:
           )}
           <div className="row" style={{ marginTop: 12 }}>
             <button className="btn-secundario" disabled={!!gerando} onClick={async () => { const a = await gerarPdf(); if (a) baixarArquivo(a.blob, a.nome); }}><Icone nome="baixar" /> Baixar PDF</button>
-            {ehUltima && p.estado !== 'aprovada' && <button className="btn-link" onClick={() => enviar('whatsapp')}>Mandar só o link</button>}
-            {ehUltima && p.estado !== 'aprovada' && <button className="btn-link" onClick={copiarMensagem}>Copiar mensagem</button>}
-            {ehUltima && p.estado !== 'aprovada' && !verLink && <button className="btn-link" onClick={async () => { if (link || (await gerarLink())) setVerLink(true); }}>Ver link</button>}
+            {ehUltima && p.estado !== 'aprovada' && p.estado !== 'recusada' && <button className="btn-link" onClick={() => enviar('whatsapp')}>Mandar só o link</button>}
+            {ehUltima && p.estado !== 'aprovada' && p.estado !== 'recusada' && !carga.eventos.some((e) => e.versao_id === versao.id && (e.tipo === 'enviada_email' || e.tipo === 'enviada_whatsapp')) && (
+              <button className="btn-link" onClick={jaEnviei}>Já enviei por outro caminho</button>
+            )}
+            {ehUltima && p.estado !== 'aprovada' && p.estado !== 'recusada' && <button className="btn-link" onClick={copiarMensagem}>Copiar mensagem</button>}
+            {ehUltima && p.estado !== 'aprovada' && p.estado !== 'recusada' && !verLink && <button className="btn-link" onClick={async () => { if (link || (await gerarLink())) setVerLink(true); }}>Ver link</button>}
             {anterior && <button className="btn-link" onClick={() => setComparar(true)}>Comparar com v{anterior.numero}</button>}
             {ehUltima && <button className="btn-link" onClick={revogar}>Desativar links</button>}
           </div>
@@ -1088,7 +1088,9 @@ function VersaoEmitida({ carga, versao, anterior, ehUltima, aoMudar, aoEditar }:
       {email && (
         <EnviarEmail aditivo={ehAditivo} versaoId={versao.id} codigo={p.codigo} versao={versao.numero} titulo={p.titulo} cliente={p.pessoa?.nome ?? ''} emailCliente={p.pessoa?.email ?? null}
           aoFechar={() => setEmail(false)} aoEnviar={() => { setEmails((n) => n + 1); aoMudar(); }} abrirNoAplicativo={() => enviar('email')}
-          anexo={async () => { const a = await gerarPdf(); return a ? { nome: a.nome, base64: await paraBase64(a.blob) } : null; }} empresa={carga.empresa} />
+          anexo={async () => { const a = await gerarPdf(); return a ? { nome: a.nome, base64: await paraBase64(a.blob) } : null; }} empresa={carga.empresa}
+          mensagemPadrao={(comPdf) => mensagemEmail(dadosMensagem({ comPdf }))}
+          assuntoPadrao={assuntoEmail({ codigo: p.codigo, titulo: p.titulo, local: c.local || carga.proposta.oportunidade?.local_obra, aditivo: ehAditivo })} />
       )}
       {pdfAberto && pdf && (
         <Modal titulo="PDF pronto para enviar" aoFechar={() => setPdfAberto(false)}

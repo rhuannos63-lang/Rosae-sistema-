@@ -62,6 +62,8 @@ export type Obra = {
   status: StatusObra; data_inicio: string | null; data_previsao_fim: string | null; data_conclusao: string | null;
   observacoes: string | null; arquivado: boolean; criado_em: string;
   proposta_versao_id?: string | null; liberada_em?: string | null; imagem_caminho?: string | null;
+  /** obra = etapas, fotos, diário e portal; escritorio = projeto, laudo, regularização (só entrega de documentos). */
+  modo?: 'obra' | 'escritorio' | null;
   cliente?: { nome: string } | null;
 };
 
@@ -129,16 +131,21 @@ export const ESTADO_PROPOSTA: Record<EstadoProposta, { rotulo: string; classe: s
   rascunho: { rotulo: 'Rascunho', classe: 'neutro' },
   enviada: { rotulo: 'Enviada', classe: 'alerta' },
   em_negociacao: { rotulo: 'Em negociação', classe: 'alerta' },
-  aprovada: { rotulo: 'Aprovada', classe: 'ok' },
-  recusada: { rotulo: 'Recusada', classe: 'erro' },
+  aprovada: { rotulo: 'Aceita', classe: 'ok' },
+  recusada: { rotulo: 'Não aceita', classe: 'erro' },
   arquivada: { rotulo: 'Arquivada', classe: 'neutro' },
 };
 export type Proposta = {
   id: string; codigo: string; tipo: 'proposta' | 'aditivo'; oportunidade_id: string | null; pessoa_id: string; obra_id: string | null;
   titulo: string; estado: EstadoProposta; versao_aprovada_id: string | null; proposta_origem_id?: string | null; aprovada_em: string | null; aprovada_por_nome: string | null;
   criado_em: string; atualizado_em: string;
+  /** Como aparece no sistema: "PROP-2026-0015 · Resp. Técnica · Ana Paula · Maracanã". O título é o que o cliente lê. */
+  nome?: string | null;
+  nao_aceita_motivo?: string | null; nao_aceita_detalhe?: string | null; encerrada_em?: string | null;
   pessoa?: { nome: string; telefone: string | null; email: string | null } | null;
 };
+/** Nome da proposta no sistema (o salvo no banco; antes da migração, código e título). */
+export const nomeDaProposta = (p: { nome?: string | null; codigo: string; titulo: string }) => p.nome?.trim() || `${p.codigo} · ${p.titulo}`;
 export type PropostaVersao = {
   id: string; proposta_id: string; numero: number; conteudo: unknown; valor_total: Numeric; emitida: boolean; emitida_em: string | null;
   hash: string | null; validade: string | null; criado_em: string;
@@ -150,6 +157,7 @@ export type PropostaEvento = {
 export const EVENTO_PROPOSTA: Record<string, string> = {
   emitida: 'Versão emitida', link_criado: 'Link criado', enviada_email: 'Preparada para e-mail', enviada_whatsapp: 'Preparada para WhatsApp',
   visualizada: 'Cliente abriu', aceita: 'Cliente aceitou', ajuste_pedido: 'Cliente pediu ajuste', recusada: 'Cliente recusou', link_revogado: 'Links revogados',
+  nao_aceita: 'Marcada como não aceita', reaberta: 'Reaberta', aceite_registrado: 'Aceite registrado por você',
 };
 
 // ---------------------------------------------------------------------
