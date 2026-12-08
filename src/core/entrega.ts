@@ -7,6 +7,15 @@ import type { StatusObra } from '../lib/tipos';
 export const PERFIS_DE_DOCUMENTO: Perfil[] = ['projeto', 'arquitetura', 'laudo', 'regularizacao'];
 export const entregaPorDocumento = (perfil: Perfil) => PERFIS_DE_DOCUMENTO.includes(perfil);
 
+/** Obra (etapas, fotos, diário, portal) ou trabalho de escritório (só entrega de documentos).
+ * Vale o que está gravado na obra; sem isso, o tipo de serviço decide. */
+export type Modo = 'obra' | 'escritorio';
+export function modoDaObra(o: { modo?: Modo | null }, perfil: Perfil): Modo {
+  return o.modo ?? (entregaPorDocumento(perfil) ? 'escritorio' : 'obra');
+}
+/** Abas que só fazem sentido em obra. */
+export const ABAS_SO_DE_OBRA = ['cronograma', 'materiais', 'fichas', 'medicoes', 'portal'];
+
 /** Como chamar o trabalho nos botões ("Iniciar projeto", "Entregar laudo"). */
 export function nomeDoTrabalho(perfil: Perfil): { nome: string; artigo: 'o' | 'a' } {
   switch (perfil) {

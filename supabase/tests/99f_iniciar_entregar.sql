@@ -22,7 +22,7 @@ grant execute on all functions in schema pg_temp to anon, authenticated, service
 -- Projeto estrutural de 4.321 (fictício), 2 etapas, aceito pelo link: vira obra com etapas datadas.
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 with x as (insert into public.pessoa (nome, eh_cliente, telefone) values ('Cliente Entrega (fictício)', true, '21999990000') returning id) insert into t select 'cli', id::text from x;
-with x as (insert into public.proposta (pessoa_id, titulo) values ((select v::uuid from t where k = 'cli'), 'Projeto estrutural casa (fictício)') returning id) insert into t select 'p', id::text from x;
+with x as (insert into public.proposta (pessoa_id, titulo) values ((select v::uuid from t where k = 'cli'), 'Reforma casa (fictício)') returning id) insert into t select 'p', id::text from x;
 insert into t select 'v', public.nova_versao_proposta((select v::uuid from t where k = 'p'))::text;
 update public.proposta_versao set valor_total = 4321, conteudo = jsonb_build_object('validade_dias', 15, 'prazo_total_dias', 10,
   'ambientes', jsonb_build_array(jsonb_build_object('nome', 'Geral', 'itens', jsonb_build_array(jsonb_build_object('id', 'i1', 'titulo', 'Projeto', 'unidade', 'vb', 'quantidade', 1, 'total', 4321,

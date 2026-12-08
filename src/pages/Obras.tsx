@@ -27,7 +27,7 @@ import { ObraResumo } from '../components/ObraResumo';
 import { CicloObra } from '../components/CicloObra';
 import { EntregasObra } from '../components/EntregaDocumentos';
 import { perfilDaObra, temPortal } from '../core/jornada';
-import { entregaPorDocumento } from '../core/entrega';
+import { ABAS_SO_DE_OBRA, entregaPorDocumento, modoDaObra } from '../core/entrega';
 import { NOME_TIPO, TIPOS, type TipoServico } from '../core/orcamento';
 
 /** Nome do serviço para exibir: o código interno ("reforma") vira "Reforma". */
@@ -312,6 +312,12 @@ export function ObraDetalhe() {
   if (!dados?.obra) return <Vazio titulo="Obra não encontrada ou sem acesso" />;
   const { obra, resumo, parcelas } = dados;
   const r = (k: string) => doBanco(resumo?.[k]);
+  const perfil = perfilDaObra(obra.tipo_servico, obra.tipo_servico);
+  const modo = modoDaObra(obra, perfil);
+  // Escritório (projeto, laudo, regularização): sem cronograma de obra, materiais, fichas, medições e portal.
+  const abasVisiveis = abas
+    .filter(([k]) => modo === 'obra' ? (k !== 'portal' || aba === 'portal' || temPortal(perfil)) : (!ABAS_SO_DE_OBRA.includes(k) || aba === k))
+    .map(([k, rot]) => [k, modo === 'escritorio' && k === 'diario' ? 'Anotações' : rot] as const);
 
   return (
     <>
@@ -327,7 +333,7 @@ export function ObraDetalhe() {
       {ehAdm && <CicloObra obra={obra} podeFinanceiro={podeFinanceiro} aoMudar={recarregar} />}
 
       <nav className="abas-obra" aria-label="Seções da obra">
-        {abas.filter(([k]) => k !== 'portal' || aba === 'portal' || temPortal(perfilDaObra(obra.tipo_servico, obra.tipo_servico))).map(([k, rot]) => (
+        {abasVisiveis.map(([k, rot]) => (
           <button key={k} className={aba === k ? 'ativo' : ''} aria-current={aba === k ? 'page' : undefined} onClick={() => setParams(k === 'visao' ? {} : { aba: k }, { replace: true })}>{rot}</button>
         ))}
       </nav>
@@ -353,7 +359,7 @@ export function ObraDetalhe() {
         </div>
         <AmbientesServicos obraId={obra.id} ambientes={dados.ambientes} servicos={dados.servicos} ligacoes={dados.ligacoes} aoMudar={recarregar} ehAdm={ehAdm} />
       </div>}
-      {aba === 'visao' && ehAdm && <EntregasObra obra={obra} mostrarVazio={entregaPorDocumento(perfilDaObra(obra.tipo_servico, obra.tipo_servico))} />}
+      {aba === 'visao' && ehAdm && <EntregasObra obra={obra} mostrarVazio={modo === 'escritorio' || entregaPorDocumento(perfil)} />}
 
       {aba === 'cronograma' && <Cronograma obraId={obra.id} servicos={dados.servicos} ehAdm={ehAdm} tipoServico={obra.tipo_servico} aoMudar={recarregar} />}
       {aba === 'materiais' && <Materiais obraId={obra.id} servicos={dados.servicos} ambientes={dados.ambientes} ehAdm={ehAdm} podeFinanceiro={podeFinanceiro} />}

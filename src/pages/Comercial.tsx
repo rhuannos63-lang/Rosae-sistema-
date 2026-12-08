@@ -158,7 +158,7 @@ export function Comercial() {
           <div className="segmentado" role="group" aria-label="Ver">
             {(['ativos', 'entregue', 'perdido'] as const).map((v) => (
               <button key={v} className={ver === v ? 'ativo' : ''} onClick={() => { setVer(v); setFase(null); setSoAcao(false); }}>
-                {{ ativos: 'Em andamento', entregue: `Entregues (${resumo.porFase.entregue.qtd})`, perdido: `Perdidos (${resumo.porFase.perdido.qtd})` }[v]}
+                {{ ativos: 'Em andamento', entregue: `Entregues (${resumo.porFase.entregue.qtd})`, perdido: `Não aceitos (${resumo.porFase.perdido.qtd})` }[v]}
               </button>
             ))}
           </div>
@@ -270,7 +270,7 @@ function JornadaNegocio({ opId, recarga }: { opId: string; recarga: number }) {
       </ol>
       <div className="row" style={{ marginTop: 12 }}>
         <div style={{ flex: 1, minWidth: 180 }}>
-          <b>{n.fase === 'perdido' ? 'Negócio perdido' : FASES[idx]?.dica}</b>
+          <b>{n.fase === 'perdido' ? 'Não aceito: arquivado, sem lembretes' : FASES[idx]?.dica}</b>
           {n.alertas.length > 0 && <div className="negocio-alertas" style={{ marginTop: 4 }}>{n.alertas.map((a) => <span key={a.texto} className={`selo ${a.nivel === 'bom' ? 'ok' : 'alerta'}`}>{a.texto}</span>)}</div>}
         </div>
         {n.passo && n.fase !== 'perdido' && <button className="btn-primario" disabled={rodando} onClick={passo}>{rodando ? 'Criando a obra…' : n.passo.rotulo} <Icone nome="seta" /></button>}

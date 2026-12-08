@@ -11,7 +11,7 @@ import { EntregarDocumentos } from './EntregaDocumentos';
 import { formatarData, hoje, somarDias } from '../core/datas';
 import { doBanco, formatar } from '../core/dinheiro';
 import { perfilDaObra } from '../core/jornada';
-import { entregaPorDocumento, nomeDoTrabalho, passoDaObra, type Passo } from '../core/entrega';
+import { entregaPorDocumento, modoDaObra, nomeDoTrabalho, passoDaObra, type Passo } from '../core/entrega';
 import type { Obra } from '../lib/tipos';
 
 type ObraCiclo = Obra & { entregue_em?: string | null; encerrada_em?: string | null; cliente?: { nome: string; telefone?: string | null; email?: string | null } | null };
@@ -41,10 +41,12 @@ export function EscolherData({ valor, aoMudar, max, rotulo }: { valor: string; a
 export function CicloObra({ obra, podeFinanceiro, aoMudar }: { obra: ObraCiclo; podeFinanceiro: boolean; aoMudar: () => void }) {
   const toast = useToast();
   const perfil = perfilDaObra(obra.tipo_servico, obra.tipo_servico);
-  const t = nomeDoTrabalho(perfil);
-  const doc = entregaPorDocumento(perfil);
+  const modo = modoDaObra(obra, perfil);
+  const escritorio = modo === 'escritorio';
+  const t = escritorio && !entregaPorDocumento(perfil) ? { nome: 'trabalho', artigo: 'o' as const } : nomeDoTrabalho(perfil);
+  const doc = escritorio || entregaPorDocumento(perfil);
   const passo = passoDaObra(obra.status);
-  const [modal, setModal] = useState<'iniciar' | 'entregar' | 'documentos' | null>(null);
+  const [modal, setModal] = useState<'iniciar' | 'entregar' | 'documentos' | 'entregar_docs' | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const info = useConsulta(async () => {
     const [e, f] = await Promise.all([
@@ -63,6 +65,17 @@ export function CicloObra({ obra, podeFinanceiro, aoMudar }: { obra: ObraCiclo; 
   const falta = info.dados?.falta ?? null;
 
   function mudou() { info.recarregar(); aoMudar(); }
+
+  async function trocarModo() {
+    setErro(null);
+    const novo = escritorio ? 'obra' : 'escritorio';
+    const r = await supabase.rpc('definir_modo_obra', { p_obra: obra.id, p_modo: novo });
+    if (r.error) return setErro(mensagemErro(r.error));
+    toast(novo === 'escritorio'
+      ? 'Agora é trabalho de escritório: sem etapas de obra, fotos ou portal. A entrega vai por arquivo.'
+      : 'Agora é obra: cronograma, materiais, diário com fotos e portal liberados.');
+    mudou();
+  }
 
   async function encerrar() {
     setErro(null);
@@ -90,6 +103,7 @@ export function CicloObra({ obra, podeFinanceiro, aoMudar }: { obra: ObraCiclo; 
   }
 
   const ordem = PASSOS.findIndex((p) => p.id === passo);
+  const aberta = passo === 'aguardando' || passo === 'andamento';
   const datas: Record<Passo, string | null> = {
     aguardando: null,
     andamento: obra.data_inicio ? `desde ${formatarData(obra.data_inicio)}` : null,
@@ -109,26 +123,29 @@ export function CicloObra({ obra, podeFinanceiro, aoMudar }: { obra: ObraCiclo; 
       </ol>
       <div className="ciclo-acoes">
         <p className="ciclo-texto">
-          {passo === 'aguardando' && <>Quando começar, toque em <b>Iniciar</b>: a data fica registrada{info.dados?.semData ? ` e ${info.dados.semData} etapa(s) sem data ganham datas a partir dela` : ''}.</>}
-          {passo === 'andamento' && <>{info.dados ? (info.dados.abertas ? `${info.dados.abertas} de ${info.dados.etapas} etapa(s) em aberto.` : info.dados.etapas ? 'Todas as etapas concluídas.' : 'Sem etapas no cronograma.') : ''} Terminou? Toque em <b>Entregar</b>.</>}
+          {escritorio && (passo === 'aguardando' || passo === 'andamento') && <>Trabalho de escritório: sem etapas de obra. Quando estiver pronto, toque em <b>Entregar {t.nome}</b>, suba os arquivos e eles vão ao cliente por e-mail e WhatsApp.</>}
+          {!escritorio && passo === 'aguardando' && <>Quando começar, toque em <b>Iniciar</b>: a data fica registrada{info.dados?.semData ? ` e ${info.dados.semData} etapa(s) sem data ganham datas a partir dela` : ''}. Se já terminou, pode <b>Entregar</b> direto.</>}
+          {!escritorio && passo === 'andamento' && <>{info.dados ? (info.dados.abertas ? `${info.dados.abertas} de ${info.dados.etapas} etapa(s) em aberto.` : info.dados.etapas ? 'Todas as etapas concluídas.' : '') : ''} Terminou? Toque em <b>Entregar</b>, mesmo sem ter registrado o andamento.</>}
           {passo === 'entregue' && (falta && falta > 0
             ? <>Entregue. <b>Falta receber {formatar(falta)}</b>: ao registrar o último valor, {t.artigo} {t.nome} se encerra sozinh{t.artigo}.</>
             : <>Entregue. Quando estiver tudo certo, encerre.</>)}
           {passo === 'encerrada' && <>Tudo entregue e encerrado.</>}
         </p>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          {passo === 'aguardando' && <button className="btn-primario" onClick={() => setModal('iniciar')}><Icone nome="seta" /> Iniciar {t.nome}</button>}
-          {passo === 'andamento' && <button className="btn-primario" onClick={() => setModal('entregar')}><Icone nome="check" /> Entregar {t.nome}</button>}
-          {doc && passo !== 'aguardando' && <button className={passo === 'andamento' ? 'btn-secundario' : 'btn-primario'} onClick={() => setModal('documentos')}><Icone nome="documento" /> Enviar documentos</button>}
+          {aberta && escritorio && <button className="btn-primario" onClick={() => setModal('entregar_docs')}><Icone nome="check" /> Entregar {t.nome}</button>}
+          {passo === 'aguardando' && !escritorio && <button className="btn-primario" onClick={() => setModal('iniciar')}><Icone nome="seta" /> Iniciar {t.nome}</button>}
+          {aberta && !escritorio && <button className={passo === 'andamento' ? 'btn-primario' : 'btn-secundario'} onClick={() => setModal('entregar')}><Icone nome="check" /> Entregar {t.nome}</button>}
+          {doc && !aberta && <button className="btn-primario" onClick={() => setModal('documentos')}><Icone nome="documento" /> Enviar documentos</button>}
           {podeFinanceiro && (passo !== 'encerrada' || (falta ?? 0) > 0) && <BotaoRecebimento obraId={obra.id} classe="btn-secundario" aoMudar={aposReceber} />}
           {passo === 'entregue' && (falta ?? 0) <= 0 && <button className="btn-primario" onClick={encerrar}>Encerrar</button>}
-          {(passo === 'entregue' || passo === 'encerrada' || !doc) && (
-            <MenuAcoes rotulo="Mais passos">
-              {!doc && passo !== 'aguardando' && <button role="menuitem" onClick={() => setModal('documentos')}><Icone nome="documento" /> Enviar documentos ao cliente</button>}
-              {passo === 'entregue' && (falta ?? 0) > 0 && <button role="menuitem" onClick={encerrar}>Encerrar mesmo com saldo</button>}
-              {(passo === 'entregue' || passo === 'encerrada') && <button role="menuitem" onClick={reabrir}><Icone nome="desfazer" /> Reabrir</button>}
-            </MenuAcoes>
-          )}
+          <MenuAcoes rotulo="Mais passos">
+            {aberta && escritorio && <button role="menuitem" onClick={() => setModal('entregar')}><Icone nome="check" /> Marcar como entregue, sem enviar arquivo</button>}
+            {passo === 'aguardando' && escritorio && <button role="menuitem" onClick={() => setModal('iniciar')}><Icone nome="seta" /> Registrar o início</button>}
+            {(aberta || !doc) && <button role="menuitem" onClick={() => setModal('documentos')}><Icone nome="documento" /> Enviar documentos ao cliente</button>}
+            {passo === 'entregue' && (falta ?? 0) > 0 && <button role="menuitem" onClick={encerrar}>Encerrar mesmo com saldo</button>}
+            {(passo === 'entregue' || passo === 'encerrada') && <button role="menuitem" onClick={reabrir}><Icone nome="desfazer" /> Reabrir</button>}
+            <button role="menuitem" onClick={trocarModo}><Icone nome="editar" /> {escritorio ? 'É obra: usar etapas, fotos e portal' : 'É trabalho de escritório: sem etapas de obra'}</button>
+          </MenuAcoes>
         </div>
       </div>
       <Erro mensagem={erro} />
@@ -138,6 +155,7 @@ export function CicloObra({ obra, podeFinanceiro, aoMudar }: { obra: ObraCiclo; 
           aoFechar={() => setModal(null)} aoSalvar={(docs) => { setModal(docs ? 'documentos' : null); mudou(); }} />
       )}
       {modal === 'documentos' && <EntregarDocumentos obra={obra} aoFechar={() => setModal(null)} aoMudar={mudou} />}
+      {modal === 'entregar_docs' && <EntregarDocumentos obra={obra} registrarEntrega aoFechar={() => setModal(null)} aoMudar={mudou} />}
     </div>
   );
 }

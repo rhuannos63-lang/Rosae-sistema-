@@ -5,7 +5,7 @@ import { supabase, mensagemErro } from '../lib/supabase';
 import { useConsulta, ok } from '../lib/consulta';
 import { Erro, Modal, useToast } from './ui';
 import { Icone } from './Icone';
-import { formatarDataHora } from '../core/datas';
+import { formatarDataHora, hoje } from '../core/datas';
 import { perfilDaObra, temPortal } from '../core/jornada';
 import {
   ARQUIVO_MAX_BYTES, mensagemDaEntrega, nomeParaCaminho, tamanhoLegivel, textoWhatsAppEntrega, tipoDoArquivo, tituloDaEntrega,
@@ -34,7 +34,11 @@ async function chamar(corpo: Record<string, unknown>) {
 }
 
 /** Janela "Enviar documentos": passo 1 monta a entrega; passo 2 envia por e-mail, WhatsApp ou link. */
-export function EntregarDocumentos({ obra, entrega: existente, aoFechar, aoMudar }: { obra: ObraEntrega; entrega?: Entrega | null; aoFechar: () => void; aoMudar?: () => void }) {
+export function EntregarDocumentos({ obra, entrega: existente, aoFechar, aoMudar, registrarEntrega }: {
+  obra: ObraEntrega; entrega?: Entrega | null; aoFechar: () => void; aoMudar?: () => void;
+  /** Entregar o trabalho: ao salvar os arquivos, já marca como entregue (hoje). */
+  registrarEntrega?: boolean;
+}) {
   const toast = useToast();
   const perfil = perfilDaObra(obra.tipo_servico, obra.tipo_servico);
   const empresa = useConsulta(async () => ok(await supabase.from('empresa').select('responsavel_tecnico, nome_fantasia').maybeSingle()) as { responsavel_tecnico: string | null; nome_fantasia: string | null } | null, []);
@@ -43,7 +47,8 @@ export function EntregarDocumentos({ obra, entrega: existente, aoFechar, aoMudar
   const [titulo, setTitulo] = useState(existente?.titulo ?? tituloDaEntrega(perfil, obra.nome));
   const [mensagem, setMensagem] = useState<string | null>(existente?.mensagem ?? null);
   const textoMensagem = mensagem ?? mensagemDaEntrega(perfil, { cliente: obra.cliente?.nome, responsavel: empresa.dados?.responsavel_tecnico });
-  const [noPortal, setNoPortal] = useState(existente?.no_portal ?? temPortal(perfil));
+  const [noPortal, setNoPortal] = useState(existente?.no_portal ?? (obra.modo !== 'escritorio' && temPortal(perfil)));
+  const [marcarEntregue, setMarcarEntregue] = useState(!!registrarEntrega);
   const [progresso, setProgresso] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const entrada = useRef<HTMLInputElement>(null);
@@ -76,14 +81,20 @@ export function EntregarDocumentos({ obra, entrega: existente, aoFechar, aoMudar
     if (r.error) return setErro(mensagemErro(r.error));
     const e = ok(await supabase.from('entrega').select('*, entrega_arquivo(id, nome, tamanho)').eq('id', r.data as string).single()) as Entrega;
     setEntrega(e);
-    toast(noPortal ? 'Entrega salva e já aparece no portal do cliente.' : 'Entrega salva.');
+    let entregue = false;
+    if (marcarEntregue) {
+      const x = await supabase.rpc('entregar_obra', { p_obra: obra.id, p_data: hoje(), p_concluir_etapas: true, p_obs: `Entregue com os arquivos: ${titulo.trim()}.` });
+      if (x.error) setErro(`Arquivos salvos, mas a entrega não foi marcada: ${mensagemErro(x.error)}`);
+      else entregue = true;
+    }
+    toast(`${entregue ? 'Marcado como entregue. ' : ''}${noPortal ? 'Arquivos salvos e já no portal do cliente.' : 'Arquivos salvos.'} Agora escolha como enviar.`);
     aoMudar?.();
   }
 
   if (entrega) return <EnviarEntrega obra={obra} entrega={entrega} arquivos={arquivos} aoFechar={aoFechar} aoMudar={aoMudar} />;
 
   return (
-    <Modal titulo="Enviar documentos ao cliente" aoFechar={aoFechar} largo
+    <Modal titulo={registrarEntrega ? 'Entregar ao cliente' : 'Enviar documentos ao cliente'} aoFechar={aoFechar} largo
       rodape={<><button className="btn-secundario" onClick={aoFechar}>Cancelar</button><button className="btn-primario" onClick={salvar} disabled={!!progresso || !arquivos.length}>{progresso ? 'Enviando…' : 'Salvar e escolher como enviar'}</button></>}>
       <div className="stack">
         <div
@@ -112,7 +123,8 @@ export function EntregarDocumentos({ obra, entrega: existente, aoFechar, aoMudar
           <span className="dica">Já vem com as orientações de {tituloDaEntrega(perfil, '').replace(' · ', '').toLowerCase()}. Ajuste o que quiser.</span>
           <textarea rows={10} value={textoMensagem} onChange={(e) => setMensagem(e.target.value)} />
         </label>
-        <label className="check"><input type="checkbox" checked={noPortal} onChange={(e) => setNoPortal(e.target.checked)} /> Deixar também no portal do cliente, para baixar quando quiser</label>
+        {(obra.modo !== 'escritorio' || noPortal) && <label className="check"><input type="checkbox" checked={noPortal} onChange={(e) => setNoPortal(e.target.checked)} /> Deixar também no portal do cliente, para baixar quando quiser</label>}
+        {registrarEntrega && <label className="check"><input type="checkbox" checked={marcarEntregue} onChange={(e) => setMarcarEntregue(e.target.checked)} /> Marcar como entregue hoje (não precisa ter registrado andamento)</label>}
         {progresso && <p className="muted small" style={{ margin: 0 }}>{progresso}</p>}
         <Erro mensagem={erro} />
       </div>

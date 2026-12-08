@@ -10,7 +10,7 @@ if [ -z "${DATABASE_URL:-}" ]; then
   TMP="$(mktemp -d)"
   RUN=""
   if [ "$(id -u)" = "0" ]; then chown postgres "$TMP"; RUN="runuser -u postgres --"; fi
-  $RUN "$PGBIN/initdb" -D "$TMP/data" -A trust -U postgres >/dev/null
+  $RUN "$PGBIN/initdb" -D "$TMP/data" -A trust -U postgres -E UTF8 --locale=C.UTF-8 >/dev/null
   $RUN "$PGBIN/pg_ctl" -D "$TMP/data" -o "-p 54329 -k $TMP -c listen_addresses=''" -l "$TMP/log" -w start >/dev/null
   cleanup() { $RUN "$PGBIN/pg_ctl" -D "$TMP/data" -m fast stop >/dev/null || true; rm -rf "$TMP"; }
   trap cleanup EXIT

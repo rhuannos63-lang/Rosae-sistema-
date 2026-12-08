@@ -16,7 +16,7 @@ export const FASES: { id: FaseFunil; nome: string; dica: string }[] = [
   { id: 'entregue', nome: 'Entregue', dica: 'Serviço concluído.' },
 ];
 export const FASES_ATIVAS: FaseFunil[] = ['contato', 'orcamento', 'enviada', 'aceita', 'contrato', 'obra'];
-export const NOME_FASE: Record<FaseFunil, string> = { ...Object.fromEntries(FASES.map((f) => [f.id, f.nome])), perdido: 'Perdido' } as Record<FaseFunil, string>;
+export const NOME_FASE: Record<FaseFunil, string> = { ...Object.fromEntries(FASES.map((f) => [f.id, f.nome])), perdido: 'Não aceito' } as Record<FaseFunil, string>;
 
 export type OpFunil = {
   id: string; codigo: string; titulo: string; pessoa_id: string; pessoa_nome: string | null; telefone: string | null;
@@ -24,7 +24,7 @@ export type OpFunil = {
   estado_desde: string; proxima_acao: string | null; proxima_acao_data: string | null; valor_estimado: number | null; criado_em: string;
 };
 export type PropostaFunil = {
-  id: string; codigo: string; titulo: string; tipo: 'proposta' | 'aditivo'; oportunidade_id: string | null; pessoa_id: string; pessoa_nome: string | null; telefone: string | null;
+  id: string; codigo: string; titulo: string; nome?: string | null; tipo: 'proposta' | 'aditivo'; oportunidade_id: string | null; pessoa_id: string; pessoa_nome: string | null; telefone: string | null;
   estado: 'rascunho' | 'enviada' | 'em_negociacao' | 'aprovada' | 'recusada' | 'arquivada';
   valor: number; validade: string | null; emitida: boolean; versao_aprovada_id: string | null; aprovada_em: string | null;
   atualizado_em: string; criado_em: string; vistas: number; ultima_vista: string | null; obra_id?: string | null;
@@ -178,7 +178,7 @@ export function montarFunil(
     }
 
     negocios.push({
-      chave: op && p && varias ? `${op.id}:${p.id}` : op?.id ?? p!.id, fase, cliente, titulo: p?.titulo ?? op?.titulo ?? '', codigo: p?.codigo ?? op?.codigo ?? '',
+      chave: op && p && varias ? `${op.id}:${p.id}` : op?.id ?? p!.id, fase, cliente, titulo: (p?.nome ? p.nome.replace(/^\S+ · /, '') : p?.titulo) ?? op?.titulo ?? '', codigo: p?.codigo ?? op?.codigo ?? '',
       servico: op?.tipo_servico ?? null, valor, desde, dias: n, telefone, abrir, passo, alertas, atrasado, quente,
       oportunidadeId: op?.id ?? null, propostaId: p?.id ?? null, versaoAprovadaId: p?.versao_aprovada_id ?? null, obraId: obra?.id ?? null,
       pessoaId: op?.pessoa_id ?? p?.pessoa_id ?? null,

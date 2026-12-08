@@ -9,7 +9,7 @@ export type Situacao =
   | 'revisando'   // já enviada e com uma nova versão em preparo (valor ou escopo mudando)
   | 'vencida'     // enviada, sem resposta, e a validade passou
   | 'aprovada'
-  | 'recusada'    // cliente recusou, ou o negócio foi marcado como perdido
+  | 'recusada'    // não aceita (cliente recusou, você marcou, ou o negócio foi perdido): arquivada com o motivo
   | 'arquivada';
 
 export const SITUACAO_PROPOSTA: Record<Situacao, { rotulo: string; classe: string; dica: string }> = {
@@ -17,9 +17,9 @@ export const SITUACAO_PROPOSTA: Record<Situacao, { rotulo: string; classe: strin
   aguardando: { rotulo: 'Aguardando o cliente', classe: 'alerta', dica: 'Enviada e dentro da validade, sem resposta.' },
   ajuste: { rotulo: 'Em negociação', classe: 'alerta', dica: 'O cliente pediu ajuste: altere o valor ou o escopo e reenvie.' },
   revisando: { rotulo: 'Nova versão em preparo', classe: 'alerta', dica: 'A versão anterior está com o cliente; a nova ainda não foi enviada.' },
-  vencida: { rotulo: 'Vencida sem resposta', classe: 'erro', dica: 'A validade passou. Reenvie com nova validade ou marque como perdida.' },
-  aprovada: { rotulo: 'Aprovada', classe: 'ok', dica: 'O cliente aceitou.' },
-  recusada: { rotulo: 'Recusada / perdida', classe: 'erro', dica: 'O cliente recusou ou o negócio foi perdido.' },
+  vencida: { rotulo: 'Vencida sem resposta', classe: 'erro', dica: 'A validade passou. Reenvie com nova validade ou marque como não aceita.' },
+  aprovada: { rotulo: 'Aceita', classe: 'ok', dica: 'O cliente aceitou.' },
+  recusada: { rotulo: 'Não aceita', classe: 'erro', dica: 'Não foi aceita: fica arquivada com o motivo e não gera mais lembretes.' },
   arquivada: { rotulo: 'Arquivada', classe: 'neutro', dica: 'Fora das contas.' },
 };
 
@@ -84,3 +84,12 @@ export function valorDe(versoes: { id?: string; numero: number; emitida: boolean
   const aprovada = aprovadaId ? vs.find((v) => v.id === aprovadaId) : undefined;
   return (aprovada ?? vs.find((v) => v.emitida) ?? vs[0])?.valor ?? 0;
 }
+
+/** Motivos para marcar uma proposta como não aceita (os mesmos do banco: motivos_nao_aceita). */
+export const MOTIVOS_NAO_ACEITA = [
+  'Preço acima do esperado', 'Fechou com outro profissional', 'Desistiu ou adiou o serviço', 'Sem resposta do cliente',
+  'Prazo não atendia', 'Escopo diferente do que precisava', 'Outro motivo',
+];
+
+/** Como o cliente aceitou, quando o aceite não veio pelo botão do link. */
+export const COMO_ACEITOU = ['Pelo WhatsApp', 'Por telefone', 'Pessoalmente', 'Por e-mail'];

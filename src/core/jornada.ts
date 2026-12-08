@@ -142,7 +142,7 @@ export function perfilDaObra(tipoServico: string | null | undefined, gerador?: s
   if (/regulariz|habite|averba|legaliza|usucapi|desmembra|retifica/.test(t)) return 'regularizacao';
   if (/arquitet|interiores/.test(t)) return 'arquitetura';
   if (/projeto|calculo/.test(t)) return 'projeto';
-  if (/laudo|vistoria|pericia|inspecao|parecer/.test(t)) return 'laudo';
+  if (/laudo|vistoria|pericia|inspecao|parecer|diagnost/.test(t)) return 'laudo';
   if (/reforma|retrofit|banheiro|cozinha/.test(t)) return 'reforma';
   if (/constru/.test(t)) return 'construcao';
   if (/gest|acompanhamento|administra/.test(t)) return 'gestao';

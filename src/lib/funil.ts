@@ -34,7 +34,7 @@ export async function carregarFunil(oportunidadeId?: string): Promise<{ negocios
       return q.order('atualizado_em', { ascending: false }).order('id').range(de, ate) as unknown as PromiseLike<{ data: OpBanco[] | null; error: unknown }>;
     }),
     todas<PropBanco>((de, ate) => {
-      let q = supabase.from('proposta').select('id, codigo, titulo, tipo, oportunidade_id, pessoa_id, obra_id, estado, versao_aprovada_id, aprovada_em, atualizado_em, criado_em, pessoa:pessoa(nome, telefone), oportunidade:oportunidade(estado_id), versoes:proposta_versao!proposta_versao_proposta_id_fkey(id, numero, valor_total, emitida, validade)');
+      let q = supabase.from('proposta').select('id, codigo, titulo, nome, tipo, oportunidade_id, pessoa_id, obra_id, estado, versao_aprovada_id, aprovada_em, atualizado_em, criado_em, pessoa:pessoa(nome, telefone), oportunidade:oportunidade(estado_id), versoes:proposta_versao!proposta_versao_proposta_id_fkey(id, numero, valor_total, emitida, validade)');
       if (oportunidadeId) q = q.eq('oportunidade_id', oportunidadeId);
       return q.order('atualizado_em', { ascending: false }).order('id').range(de, ate) as unknown as PromiseLike<{ data: PropBanco[] | null; error: unknown }>;
     }),

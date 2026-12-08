@@ -50,7 +50,10 @@ function novaChave() {
 }
 
 /** Janela de envio: confere destinatário, assunto e mensagem, mostra a prévia e envia uma única vez. */
-export function EnviarEmail({ versaoId, codigo, versao, titulo, cliente, emailCliente, aoFechar, aoEnviar, abrirNoAplicativo, anexo, aditivo, empresa }: {
+export function EnviarEmail({ versaoId, codigo, versao, titulo, cliente, emailCliente, aoFechar, aoEnviar, abrirNoAplicativo, anexo, aditivo, empresa, mensagemPadrao, assuntoPadrao }: {
+  /** Texto pronto (serviço, local, validade, convite para dúvidas). Sem ele, usa o texto simples. */
+  mensagemPadrao?: (comPdf: boolean) => string;
+  assuntoPadrao?: string;
   /** Aditivo de contrato: texto próprio, pedindo o aceite para formalizar. */
   aditivo?: boolean;
   versaoId: string; codigo: string; versao: number; titulo: string; cliente: string; emailCliente: string | null;
@@ -64,8 +67,8 @@ export function EnviarEmail({ versaoId, codigo, versao, titulo, cliente, emailCl
   const status = useConsulta(() => statusEmail(), []);
   const primeiro = cliente.split(' ')[0] ?? '';
   const [dest, setDest] = useState(emailCliente ?? '');
-  const [assunto, setAssunto] = useState(aditivo ? `Aditivo ${codigo} para formalizar · ROSAE Engenharia & Estruturas` : `Proposta ${codigo} · ROSAE Engenharia & Estruturas`);
-  const [mensagem, setMensagem] = useState(aditivo
+  const [assunto, setAssunto] = useState(assuntoPadrao ?? (aditivo ? `Aditivo ${codigo} para formalizar · ROSAE Engenharia & Estruturas` : `Proposta ${codigo} · ROSAE Engenharia & Estruturas`));
+  const [mensagem, setMensagem] = useState(mensagemPadrao ? mensagemPadrao(!!anexo) : aditivo
     ? `Olá, ${primeiro}!\n\nConforme conversamos, segue${anexo ? ' em anexo' : ''} o aditivo ${codigo}: ${titulo}.\n\nNele estão o que será acrescentado, o valor, o impacto no prazo e a forma de pagamento. O contrato original continua valendo em todas as demais condições.\n\nPara formalizar, é só tocar no botão abaixo${anexo ? ' ou em “Aceitar” dentro do PDF' : ''} e confirmar o aceite.\n\nQualquer dúvida, estou à disposição.`
     : anexo
     ? `Olá, ${primeiro}!\n\nSegue em anexo a proposta ${codigo} (versão ${versao}): ${titulo}.\n\nNo PDF estão o escopo, o que está e o que não está incluso, prazos e condições. Para aprovar, é só tocar em “Aceitar esta proposta” dentro do arquivo ou no botão abaixo.\n\nQualquer dúvida, estou à disposição.`
