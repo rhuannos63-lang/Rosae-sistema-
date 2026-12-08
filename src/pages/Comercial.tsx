@@ -498,7 +498,7 @@ export function OportunidadeDetalhe() {
               <div className="stack" style={{ gap: 6 }}>
                 {dados.propostas.map((p) => {
                   const ultima = [...p.versoes].sort((a, b) => b.numero - a.numero)[0];
-                  const sit = SITUACAO_PROPOSTA[situacaoDa({ estado: p.estado, versoes: p.versoes, negocio: estado?.tipo ?? null }, hoje())];
+                  const sit = SITUACAO_PROPOSTA[situacaoDa({ estado: p.estado, enviada: p.enviada_em !== null, versoes: p.versoes, negocio: estado?.tipo ?? null }, hoje())];
                   const valor = valorDe(p.versoes.map((v) => ({ numero: v.numero, emitida: v.emitida, valor: doBanco(v.valor_total) })));
                   return (
                     <Link key={p.id} to={`/propostas/${p.id}`} className="item-cartao">

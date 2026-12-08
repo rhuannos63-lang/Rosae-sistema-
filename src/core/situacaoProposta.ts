@@ -13,7 +13,7 @@ export type Situacao =
   | 'arquivada';
 
 export const SITUACAO_PROPOSTA: Record<Situacao, { rotulo: string; classe: string; dica: string }> = {
-  rascunho: { rotulo: 'Em preparo', classe: 'neutro', dica: 'Ainda não foi enviada ao cliente.' },
+  rascunho: { rotulo: 'Em preparação', classe: 'neutro', dica: 'Ainda não foi enviada ao cliente (rascunho, ou emitida e ainda não enviada).' },
   aguardando: { rotulo: 'Aguardando o cliente', classe: 'alerta', dica: 'Enviada e dentro da validade, sem resposta.' },
   ajuste: { rotulo: 'Em negociação', classe: 'alerta', dica: 'O cliente pediu ajuste: altere o valor ou o escopo e reenvie.' },
   revisando: { rotulo: 'Nova versão em preparo', classe: 'alerta', dica: 'A versão anterior está com o cliente; a nova ainda não foi enviada.' },
@@ -32,6 +32,8 @@ export type EntradaSituacao = {
   versoes: { numero: number; emitida: boolean; validade: string | null }[];
   /** Tipo do estado do negócio (oportunidade) ligado, quando houver. */
   negocio?: 'aberto' | 'ganho' | 'perdido' | 'arquivado' | null;
+  /** Já saiu daqui (envio registrado, ou o cliente abriu/respondeu). Sem a informação, conta como enviada. */
+  enviada?: boolean;
 };
 
 export function situacaoDa(p: EntradaSituacao, hoje: string): Situacao {
@@ -42,6 +44,8 @@ export function situacaoDa(p: EntradaSituacao, hoje: string): Situacao {
   const ultimaEmitida = vs.find((v) => v.emitida);
   // Nunca emitida: ainda não saiu daqui, mesmo que o estado diga outra coisa.
   if (!ultimaEmitida) return 'rascunho';
+  // Emitida para conferir, mas ainda não enviada: continua em preparação.
+  if (p.enviada === false) return 'rascunho';
   if (vs[0] && !vs[0].emitida && vs[0].numero > ultimaEmitida.numero) return 'revisando';
   if (p.estado === 'em_negociacao') return 'ajuste';
   if (ultimaEmitida.validade && ultimaEmitida.validade < hoje) return 'vencida';

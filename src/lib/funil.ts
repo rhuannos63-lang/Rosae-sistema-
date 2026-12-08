@@ -12,7 +12,7 @@ type OpBanco = {
   pessoa: { nome: string; telefone: string | null } | null;
 };
 type PropBanco = {
-  id: string; codigo: string; titulo: string; tipo: 'proposta' | 'aditivo'; oportunidade_id: string | null; pessoa_id: string; obra_id: string | null;
+  id: string; codigo: string; titulo: string; nome?: string | null; enviada_em?: string | null; tipo: 'proposta' | 'aditivo'; oportunidade_id: string | null; pessoa_id: string; obra_id: string | null;
   estado: PropostaFunil['estado']; versao_aprovada_id: string | null; aprovada_em: string | null; atualizado_em: string; criado_em: string;
   pessoa: { nome: string; telefone: string | null } | null;
   oportunidade: { estado_id: string } | null;
@@ -34,7 +34,7 @@ export async function carregarFunil(oportunidadeId?: string): Promise<{ negocios
       return q.order('atualizado_em', { ascending: false }).order('id').range(de, ate) as unknown as PromiseLike<{ data: OpBanco[] | null; error: unknown }>;
     }),
     todas<PropBanco>((de, ate) => {
-      let q = supabase.from('proposta').select('id, codigo, titulo, nome, tipo, oportunidade_id, pessoa_id, obra_id, estado, versao_aprovada_id, aprovada_em, atualizado_em, criado_em, pessoa:pessoa(nome, telefone), oportunidade:oportunidade(estado_id), versoes:proposta_versao!proposta_versao_proposta_id_fkey(id, numero, valor_total, emitida, validade)');
+      let q = supabase.from('proposta').select('id, codigo, titulo, nome, enviada_em, tipo, oportunidade_id, pessoa_id, obra_id, estado, versao_aprovada_id, aprovada_em, atualizado_em, criado_em, pessoa:pessoa(nome, telefone), oportunidade:oportunidade(estado_id), versoes:proposta_versao!proposta_versao_proposta_id_fkey(id, numero, valor_total, emitida, validade)');
       if (oportunidadeId) q = q.eq('oportunidade_id', oportunidadeId);
       return q.order('atualizado_em', { ascending: false }).order('id').range(de, ate) as unknown as PromiseLike<{ data: PropBanco[] | null; error: unknown }>;
     }),
@@ -50,12 +50,12 @@ export async function carregarFunil(oportunidadeId?: string): Promise<{ negocios
     const ultimaEmitida = vs.find((v) => v.emitida);
     const negocio = p.oportunidade ? tipo.get(p.oportunidade.estado_id)?.tipo ?? null : null;
     return {
-      id: p.id, codigo: p.codigo, titulo: p.titulo, tipo: p.tipo, oportunidade_id: p.oportunidade_id, pessoa_id: p.pessoa_id, obra_id: p.obra_id,
+      id: p.id, codigo: p.codigo, titulo: p.titulo, nome: p.nome ?? null, tipo: p.tipo, oportunidade_id: p.oportunidade_id, pessoa_id: p.pessoa_id, obra_id: p.obra_id,
       pessoa_nome: p.pessoa?.nome ?? null, telefone: p.pessoa?.telefone ?? null, estado: p.estado,
       valor: valorDe(vs.map((v) => ({ id: v.id, numero: v.numero, emitida: v.emitida, valor: doBanco(v.valor_total) })), p.versao_aprovada_id), validade: ultimaEmitida?.validade ?? null, emitida: !!ultimaEmitida,
       versao_aprovada_id: p.versao_aprovada_id, aprovada_em: p.aprovada_em, atualizado_em: p.atualizado_em, criado_em: p.criado_em,
       vistas: vistas.get(p.id)?.n ?? 0, ultima_vista: vistas.get(p.id)?.ultima ?? null,
-      situacao: situacaoDa({ estado: p.estado, versoes: vs, negocio }, hoje()),
+      situacao: situacaoDa({ estado: p.estado, enviada: p.enviada_em !== null, versoes: vs, negocio }, hoje()),
     };
   });
   const versoes = propostas.flatMap((p) => versaoDaProposta.get(p.id) ?? []);

@@ -108,3 +108,15 @@ select pg_temp.igual((select modo from public.obra where id = (select v::uuid fr
 select pg_temp.como('00000000-0000-0000-0000-00000000000d');
 select pg_temp.deve_falhar($$select public.definir_modo_obra((select v::uuid from t where k = 'o'), 'escritorio')$$, 'campo trocando modo');
 reset role;
+
+-- Emitida e não enviada = em preparação; o primeiro envio tira de lá.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+with x as (insert into public.proposta (pessoa_id, titulo) values ((select v::uuid from t where k = 'cli'), 'Laudo da laje') returning id) insert into t select 'p2', id::text from x;
+insert into t select 'v2', public.nova_versao_proposta((select v::uuid from t where k = 'p2'))::text;
+update public.proposta_versao set valor_total = 900, conteudo = jsonb_build_object('validade_dias', 15, 'tipo_servico', 'laudo', 'ambientes', jsonb_build_array(jsonb_build_object('nome', 'Geral', 'itens', jsonb_build_array(jsonb_build_object('id', 'i1', 'titulo', 'Laudo', 'unidade', 'vb', 'quantidade', 1, 'total', 900))))) where id = (select v::uuid from t where k = 'v2');
+select public.emitir_versao((select v::uuid from t where k = 'v2'));
+select pg_temp.igual((select public.situacao_proposta(p) from public.proposta p where id = (select v::uuid from t where k = 'p2')), 'rascunho', 'emitida sem envio = em preparação');
+select public.registrar_envio_proposta((select v::uuid from t where k = 'v2'), 'manual', null);
+select pg_temp.igual((select public.situacao_proposta(p) from public.proposta p where id = (select v::uuid from t where k = 'p2')), 'aguardando', 'enviada por fora = aguardando');
+select pg_temp.igual((select enviada_em is not null from public.proposta where id = (select v::uuid from t where k = 'p2')), true, 'data do envio');
+reset role;
