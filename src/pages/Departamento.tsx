@@ -45,7 +45,7 @@ async function carregar(dep: Dep): Promise<Resumo> {
           { rotulo: 'Oportunidades abertas', valor: String(c.oportunidades_abertas), det: c.acoes_atrasadas ? `${c.acoes_atrasadas} com ação atrasada` : 'Ações em dia', alerta: c.acoes_atrasadas > 0, para: '/comercial' },
           ...(props ? [
             { rotulo: 'Enviadas, sem aprovação', valor: String(props.comCliente.qtd), det: `${formatar(props.comCliente.valor)} · ${detalheComCliente(props)}`, alerta: props.vencida.qtd > 0, para: '/propostas' },
-            { rotulo: 'Em preparo', valor: String(props.rascunho.qtd), det: 'Propostas ainda não enviadas', para: '/propostas?situacao=rascunho' },
+            { rotulo: 'Em preparação', valor: String(props.rascunho.qtd), det: 'Propostas ainda não enviadas', para: '/propostas?situacao=rascunho' },
             { rotulo: 'Aprovadas no mês', valor: String(props.aprovadasMes), det: 'Viram obra na Gestão de Obras', para: '/propostas?situacao=aprovada' },
           ] : []),
           numPend,

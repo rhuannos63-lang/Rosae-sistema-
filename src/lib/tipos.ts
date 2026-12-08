@@ -141,6 +141,8 @@ export type Proposta = {
   criado_em: string; atualizado_em: string;
   /** Como aparece no sistema: "PROP-2026-0015 · Resp. Técnica · Ana Paula · Maracanã". O título é o que o cliente lê. */
   nome?: string | null;
+  /** Primeiro envio ao cliente; nulo = em preparação. */
+  enviada_em?: string | null;
   nao_aceita_motivo?: string | null; nao_aceita_detalhe?: string | null; encerrada_em?: string | null;
   pessoa?: { nome: string; telefone: string | null; email: string | null } | null;
 };

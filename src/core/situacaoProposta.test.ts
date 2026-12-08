@@ -38,3 +38,13 @@ describe('situação real da proposta', () => {
     expect(valorDe([...vs, { id: 'c', numero: 3, emitida: true, valor: 90 }], 'a')).toBe(100);
   });
 });
+
+describe('emitida e não enviada', () => {
+  it('fica em preparação até o primeiro envio', async () => {
+    const { situacaoDa } = await import('./situacaoProposta');
+    const versoes = [{ numero: 1, emitida: true, validade: '2099-01-01' }];
+    expect(situacaoDa({ estado: 'enviada', versoes, enviada: false }, '2026-12-08')).toBe('rascunho');
+    expect(situacaoDa({ estado: 'enviada', versoes, enviada: true }, '2026-12-08')).toBe('aguardando');
+    expect(situacaoDa({ estado: 'enviada', versoes }, '2026-12-08')).toBe('aguardando');
+  });
+});

@@ -43,7 +43,7 @@ import { definirTotalItem, mudarItem as mudarItemConteudo, nomesPavimentos } fro
 
 type Filtro = 'com_cliente' | 'rascunho' | 'aprovada' | 'recusada' | 'todas' | Situacao;
 const FILTROS: { id: Filtro; rotulo: string }[] = [
-  { id: 'com_cliente', rotulo: 'Com o cliente' }, { id: 'rascunho', rotulo: 'Em preparo' }, { id: 'aprovada', rotulo: 'Aceitas' },
+  { id: 'com_cliente', rotulo: 'Com o cliente' }, { id: 'rascunho', rotulo: 'Em preparação' }, { id: 'aprovada', rotulo: 'Aceitas' },
   { id: 'recusada', rotulo: 'Não aceitas (arquivo)' }, { id: 'todas', rotulo: 'Todas' },
 ];
 
@@ -88,7 +88,7 @@ export function Propostas() {
       {dados && (
         <div className="grid grid-kpi" style={{ marginBottom: 14 }}>
           {kpi('com_cliente', 'Aguardando resposta', resumo.comCliente.qtd, resumo.comCliente.valor, detalheComCliente(resumo))}
-          {kpi('rascunho', 'Em preparo', resumo.rascunho.qtd, resumo.rascunho.valor, 'Ainda não enviadas')}
+          {kpi('rascunho', 'Em preparação', resumo.rascunho.qtd, resumo.rascunho.valor, 'Rascunhos e prontas para enviar')}
           {kpi('aprovada', 'Aceitas', resumo.aprovada.qtd, resumo.aprovada.valor, `${resumo.aprovadasMes} neste mês`)}
           {kpi('recusada', 'Não aceitas', resumo.recusada.qtd, resumo.recusada.valor, 'Arquivadas com o motivo, sem lembretes')}
         </div>
@@ -237,7 +237,7 @@ export function PropostaEditor() {
     recarregar();
   }
 
-  const situacao = situacaoDa({ estado: p.estado, versoes }, hoje());
+  const situacao = situacaoDa({ estado: p.estado, enviada: p.enviada_em !== null, versoes }, hoje());
 
   async function duplicar() {
     const r = await supabase.rpc('duplicar_proposta', { p_proposta: p.id });

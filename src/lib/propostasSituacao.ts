@@ -26,7 +26,7 @@ export async function carregarPropostas(): Promise<PropostaComSituacao[]> {
   const d = hoje();
   return lista.map((p) => ({
     ...p,
-    situacao: situacaoDa({ estado: p.estado, versoes: p.versoes ?? [], negocio: p.oportunidade ? tipo.get(p.oportunidade.estado_id) ?? null : null }, d),
+    situacao: situacaoDa({ estado: p.estado, enviada: p.enviada_em !== null, versoes: p.versoes ?? [], negocio: p.oportunidade ? tipo.get(p.oportunidade.estado_id) ?? null : null }, d),
     valor: valorDe((p.versoes ?? []).map((v) => ({ id: v.id, numero: v.numero, emitida: v.emitida, valor: doBanco(v.valor_total) })), p.versao_aprovada_id),
   }));
 }

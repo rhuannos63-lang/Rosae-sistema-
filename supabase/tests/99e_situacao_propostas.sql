@@ -19,7 +19,7 @@ begin
   update public.proposta_versao set valor_total = 1000, conteudo = jsonb_build_object('validade_dias', 15,
     'ambientes', jsonb_build_array(jsonb_build_object('nome', 'Geral', 'itens', jsonb_build_array(jsonb_build_object('id', 'i1', 'titulo', 'Serviço', 'unidade', 'vb', 'quantidade', 1, 'total', 1000)))))
   where id = v_v;
-  if p_emitir then perform public.emitir_versao(v_v); end if;
+  if p_emitir then perform public.emitir_versao(v_v); perform public.registrar_envio_proposta(v_v, 'whatsapp', null); end if;
   return v_p;
 end $$;
 create temp table t (k text primary key, v text);
