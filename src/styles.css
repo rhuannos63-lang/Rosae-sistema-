@@ -2914,3 +2914,11 @@ button.bi-faixa-item:hover { background: var(--verde-tinta); }
   .visita-acoes .spacer { display: none; }
   .visita-acoes .btn-primario { flex-basis: 100%; padding: 14px; font-size: 1rem; }
 }
+
+/* Aviso curto sob um campo (CPF/CNPJ conferido pelos dígitos). */
+.aviso-campo { color: var(--alerta); font-weight: 500; }
+
+/* Feriados na agenda (calculados no sistema; ponto facultativo mais discreto). */
+.ag-feriado { flex: 1; min-width: 0; margin: 0 4px; font-size: .66rem; font-weight: 600; color: var(--alerta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-feriado.facultativo { color: var(--texto-3); font-weight: 500; }
+.ag-feriado-txt { color: var(--alerta); font-weight: 600; }

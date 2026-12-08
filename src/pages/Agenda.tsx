@@ -18,6 +18,7 @@ import {
   horasDoPeriodo, mesmoMes, minutos, moverPara, nomeDiaCurto, nomeDiaLongo, ordenar, resumoDoDia, rotuloHora, rotuloPeriodo, semana, tituloSemana,
   type Categoria, type Evento, type Grupo, type Repetir, type Tarefa,
 } from '../core/agenda';
+import { feriadoEm } from '../core/feriados';
 import {
   alternarFeito, carregarConfig, carregarEventos, carregarFila, mudarData, salvarConfig, type ConfigAgenda, type Fila,
 } from '../lib/agenda';
@@ -225,6 +226,7 @@ function Semana({ dias, hoje, eventos, linhas, abrir, abrirDia, nova, mes, aoSol
           {numeros && (
             <div className="ag-celula-topo">
               <span className="ag-num">{Number(d.slice(8, 10))}{d.slice(8, 10) === '01' && <small> {nomeMes(d).split(' ')[0].slice(0, 3)}</small>}</span>
+              {feriadoEm(d) && <span className={`ag-feriado${feriadoEm(d)!.tipo === 'facultativo' ? ' facultativo' : ''}`} title={feriadoEm(d)!.tipo === 'facultativo' ? 'Ponto facultativo' : 'Feriado'}>{feriadoEm(d)!.nome}</span>}
               <button type="button" className="ag-add" aria-label={`Nova tarefa em ${formatarData(d)}`} onClick={(ev) => { ev.stopPropagation(); nova(d); }}><Icone nome="mais" /></button>
             </div>
           )}
@@ -340,7 +342,7 @@ function VistaDia({ dia, hoje, eventos, atrasados, abrir, feito, mover, nova, cr
       <div className="card ag-dia-cab">
         <div className="ag-dia-data">
           <span className="ag-dia-num">{Number(dia.slice(8, 10))}</span>
-          <span><b>{dia === hoje ? 'Hoje' : dia === somarDias(hoje, 1) ? 'Amanhã' : nomeDiaLongo(dia)}</b><span className="muted">{nomeDiaLongo(dia)}, {dataPorExtenso(dia)}</span></span>
+          <span><b>{dia === hoje ? 'Hoje' : dia === somarDias(hoje, 1) ? 'Amanhã' : nomeDiaLongo(dia)}</b><span className="muted">{nomeDiaLongo(dia)}, {dataPorExtenso(dia)}{feriadoEm(dia) && <> · <span className="ag-feriado-txt">{feriadoEm(dia)!.nome}{feriadoEm(dia)!.tipo === 'facultativo' ? ' (ponto facultativo)' : ''}</span></>}</span></span>
         </div>
         <div className="ag-dia-numeros">
           <span><b>{r.total - r.feitos}</b> a fazer</span>

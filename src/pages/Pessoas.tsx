@@ -10,6 +10,8 @@ import { BotaoExcluir } from '../components/Excluir';
 import type { Pessoa } from '../lib/tipos';
 import { useAuth } from '../auth/AuthProvider';
 import { HistoricoParceiro } from './ObraFinanceiro';
+import { avisoDocumento, cnpjValido, digitos, formatarDocumento } from '../core/documentos';
+import { buscarCep, buscarCnpj } from '../lib/brasilapi';
 
 type Filtro = 'todos' | 'cliente' | 'prestador' | 'fornecedor' | 'arquivados';
 
@@ -203,6 +205,30 @@ export function PessoaForm({ pessoa, aoFechar, aoSalvar, aoExcluir, padrao }: { 
   const [salvando, setSalvando] = useState(false);
   const [semelhantes, setSemelhantes] = useState<Pessoa[]>([]);
   const set = <K extends keyof typeof vazia>(k: K, v: (typeof vazia)[K]) => setF((x) => ({ ...x, [k]: v }));
+  const [buscando, setBuscando] = useState<'cnpj' | 'cep' | null>(null);
+  const [nota, setNota] = useState<string | null>(null);
+  const aviso = avisoDocumento(f.documento, f.tipo_pessoa);
+  const cepNoEndereco = /^\s*\d{5}-?\d{3}\s*$/.test(f.endereco);
+
+  async function preencherCnpj() {
+    setBuscando('cnpj'); setNota(null);
+    const c = await buscarCnpj(f.documento);
+    setBuscando(null);
+    if (!c) return setNota('Não consegui consultar o CNPJ agora. Preencha à mão ou tente de novo.');
+    // Só completa o que está vazio: nada digitado é trocado.
+    setF((x) => ({ ...x, nome: x.nome.trim() ? x.nome : c.nome, telefone: x.telefone || c.telefone, email: x.email || c.email, endereco: x.endereco || c.endereco,
+      observacoes: x.observacoes || (c.razao_social && c.razao_social !== c.nome.toUpperCase() ? `Razão social: ${c.razao_social}` : '') }));
+    setNota(c.situacao && c.situacao.toUpperCase() !== 'ATIVA' ? `Atenção: situação na Receita = ${c.situacao}.` : 'Dados da Receita preenchidos nos campos vazios.');
+  }
+
+  async function completarCep() {
+    setBuscando('cep'); setNota(null);
+    const e = await buscarCep(f.endereco);
+    setBuscando(null);
+    if (!e) return setNota('CEP não encontrado agora. Escreva o endereço à mão.');
+    set('endereco', e.replace(/^ · /, ''));
+    setNota('Endereço completado pelo CEP. Acrescente o número.');
+  }
 
   useEffect(() => {
     const t = setTimeout(async () => {
@@ -309,13 +335,25 @@ export function PessoaForm({ pessoa, aoFechar, aoSalvar, aoExcluir, padrao }: { 
               </label>
               <label className="campo">
                 {f.tipo_pessoa === 'juridica' ? 'CNPJ' : 'CPF'}
-                <input value={f.documento} onChange={(e) => set('documento', e.target.value)} inputMode="numeric" />
+                <input value={f.documento} onChange={(e) => set('documento', e.target.value)} onBlur={() => set('documento', formatarDocumento(f.documento))} inputMode="numeric" />
+                {aviso && <span className="small aviso-campo">{aviso}</span>}
+                {f.tipo_pessoa === 'juridica' && cnpjValido(f.documento) && (
+                  <button type="button" className="btn-link small" onClick={preencherCnpj} disabled={buscando !== null}>
+                    {buscando === 'cnpj' ? 'Consultando a Receita…' : 'Preencher com os dados da Receita'}
+                  </button>
+                )}
               </label>
             </div>
             <label className="campo">
               Endereço
-              <input value={f.endereco} onChange={(e) => set('endereco', e.target.value)} />
+              <input value={f.endereco} onChange={(e) => set('endereco', e.target.value)} placeholder="Rua, número · bairro, cidade (ou digite só o CEP)" />
+              {cepNoEndereco && digitos(f.endereco).length === 8 && (
+                <button type="button" className="btn-link small" onClick={completarCep} disabled={buscando !== null}>
+                  {buscando === 'cep' ? 'Buscando o CEP…' : 'Completar o endereço pelo CEP'}
+                </button>
+              )}
             </label>
+            {nota && <p className="small muted" role="status" style={{ margin: 0 }}>{nota}</p>}
             <label className="campo">
               Chave PIX
               <input value={f.chave_pix} onChange={(e) => set('chave_pix', e.target.value)} />
