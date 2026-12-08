@@ -2,7 +2,7 @@
 // e os estaduais do RJ. Pontos facultativos (Carnaval, Corpus Christi) aparecem na agenda,
 // mas contam como dia útil.
 
-export type Feriado = { data: string; nome: string; tipo: 'nacional' | 'estadual' | 'facultativo' };
+export type Feriado = { data: string; nome: string; curto: string; tipo: 'nacional' | 'estadual' | 'facultativo' };
 
 const iso = (a: number, m: number, d: number) => new Date(Date.UTC(a, m - 1, d)).toISOString().slice(0, 10);
 
@@ -22,20 +22,20 @@ export function feriadosDoAno(ano: number): Feriado[] {
   const [pa, pm, pd] = pascoa(ano).split('-').map(Number);
   const rel = (n: number) => iso(pa, pm, pd + n);
   const lista: Feriado[] = [
-    { data: iso(ano, 1, 1), nome: 'Confraternização Universal', tipo: 'nacional' },
-    { data: rel(-48), nome: 'Carnaval', tipo: 'facultativo' },
-    { data: rel(-47), nome: 'Carnaval', tipo: 'facultativo' },
-    { data: rel(-2), nome: 'Sexta-feira Santa', tipo: 'nacional' },
-    { data: iso(ano, 4, 21), nome: 'Tiradentes', tipo: 'nacional' },
-    { data: iso(ano, 4, 23), nome: 'São Jorge (RJ)', tipo: 'estadual' },
-    { data: iso(ano, 5, 1), nome: 'Dia do Trabalho', tipo: 'nacional' },
-    { data: rel(60), nome: 'Corpus Christi', tipo: 'facultativo' },
-    { data: iso(ano, 9, 7), nome: 'Independência', tipo: 'nacional' },
-    { data: iso(ano, 10, 12), nome: 'Nossa Senhora Aparecida', tipo: 'nacional' },
-    { data: iso(ano, 11, 2), nome: 'Finados', tipo: 'nacional' },
-    { data: iso(ano, 11, 15), nome: 'Proclamação da República', tipo: 'nacional' },
-    { data: iso(ano, 11, 20), nome: 'Consciência Negra', tipo: 'nacional' },
-    { data: iso(ano, 12, 25), nome: 'Natal', tipo: 'nacional' },
+    { data: iso(ano, 1, 1), nome: 'Confraternização Universal', curto: 'Ano-Novo', tipo: 'nacional' },
+    { data: rel(-48), nome: 'Carnaval', curto: 'Carnaval', tipo: 'facultativo' },
+    { data: rel(-47), nome: 'Carnaval', curto: 'Carnaval', tipo: 'facultativo' },
+    { data: rel(-2), nome: 'Sexta-feira Santa', curto: 'Sexta Santa', tipo: 'nacional' },
+    { data: iso(ano, 4, 21), nome: 'Tiradentes', curto: 'Tiradentes', tipo: 'nacional' },
+    { data: iso(ano, 4, 23), nome: 'São Jorge (RJ)', curto: 'São Jorge', tipo: 'estadual' },
+    { data: iso(ano, 5, 1), nome: 'Dia do Trabalho', curto: 'Trabalho', tipo: 'nacional' },
+    { data: rel(60), nome: 'Corpus Christi', curto: 'Corpus Christi', tipo: 'facultativo' },
+    { data: iso(ano, 9, 7), nome: 'Independência', curto: 'Independência', tipo: 'nacional' },
+    { data: iso(ano, 10, 12), nome: 'Nossa Senhora Aparecida', curto: 'Aparecida', tipo: 'nacional' },
+    { data: iso(ano, 11, 2), nome: 'Finados', curto: 'Finados', tipo: 'nacional' },
+    { data: iso(ano, 11, 15), nome: 'Proclamação da República', curto: 'República', tipo: 'nacional' },
+    { data: iso(ano, 11, 20), nome: 'Consciência Negra', curto: 'Consc. Negra', tipo: 'nacional' },
+    { data: iso(ano, 12, 25), nome: 'Natal', curto: 'Natal', tipo: 'nacional' },
   ].sort((x, y) => x.data.localeCompare(y.data)) as Feriado[];
   cache.set(ano, lista);
   return lista;

@@ -21,6 +21,8 @@ describe('documentos', () => {
     expect(avisoDocumento('529.982.247-24', 'fisica')).toMatch(/CPF/);
     expect(avisoDocumento('11.222.333/0001-81', 'fisica')).toMatch(/Empresa/);
     expect(avisoDocumento('529.982.247-25', 'juridica')).toMatch(/Pessoa física/);
+    expect(avisoDocumento('529.982.247-24', 'juridica')).toMatch(/14 números/);
+    expect(avisoDocumento('11.222.333/0001-80', 'fisica')).toMatch(/11 números/);
   });
   it('monta endereço no padrão do sistema', () => {
     expect(montarEndereco({ logradouro: 'Rua Roma', numero: '469', bairro: 'Piratininga', cidade: 'Niterói', uf: 'RJ', cep: '24350000' }))

@@ -39,12 +39,14 @@ export function avisoDocumento(v: string, tipo: 'fisica' | 'juridica'): string |
   const d = digitos(v);
   if (!d) return null;
   if (tipo === 'juridica') {
-    if (d.length === 11 && cpfValido(d)) return 'Isto parece um CPF. Troque o tipo para Pessoa física?';
+    if (d.length > 14) return 'O CNPJ tem 14 números. Confira.';
+    if (d.length === 11) return cpfValido(d) ? 'Isto parece um CPF. Troque o tipo para Pessoa física?' : 'O CNPJ tem 14 números. Confira.';
     if (d.length < 14) return null;
     return cnpjValido(d) ? null : 'CNPJ com dígito verificador errado. Confira os números.';
   }
-  if (d.length === 14 && cnpjValido(d)) return 'Isto parece um CNPJ. Troque o tipo para Empresa?';
+  if (d.length === 14) return cnpjValido(d) ? 'Isto parece um CNPJ. Troque o tipo para Empresa?' : 'O CPF tem 11 números. Confira.';
   if (d.length < 11) return null;
+  if (d.length > 11) return 'O CPF tem 11 números. Confira.';
   return cpfValido(d) ? null : 'CPF com dígito verificador errado. Confira os números.';
 }
 

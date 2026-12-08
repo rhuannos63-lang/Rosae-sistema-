@@ -335,7 +335,7 @@ export function PessoaForm({ pessoa, aoFechar, aoSalvar, aoExcluir, padrao }: { 
               </label>
               <label className="campo">
                 {f.tipo_pessoa === 'juridica' ? 'CNPJ' : 'CPF'}
-                <input value={f.documento} onChange={(e) => set('documento', e.target.value)} onBlur={() => set('documento', formatarDocumento(f.documento))} inputMode="numeric" />
+                <input value={f.documento} onChange={(e) => { set('documento', e.target.value); setNota(null); }} onBlur={() => set('documento', formatarDocumento(f.documento))} inputMode="numeric" />
                 {aviso && <span className="small aviso-campo">{aviso}</span>}
                 {f.tipo_pessoa === 'juridica' && cnpjValido(f.documento) && (
                   <button type="button" className="btn-link small" onClick={preencherCnpj} disabled={buscando !== null}>
@@ -346,7 +346,7 @@ export function PessoaForm({ pessoa, aoFechar, aoSalvar, aoExcluir, padrao }: { 
             </div>
             <label className="campo">
               Endereço
-              <input value={f.endereco} onChange={(e) => set('endereco', e.target.value)} placeholder="Rua, número · bairro, cidade (ou digite só o CEP)" />
+              <input value={f.endereco} onChange={(e) => { set('endereco', e.target.value); setNota(null); }} placeholder="Rua, número · bairro, cidade (ou digite só o CEP)" />
               {cepNoEndereco && digitos(f.endereco).length === 8 && (
                 <button type="button" className="btn-link small" onClick={completarCep} disabled={buscando !== null}>
                   {buscando === 'cep' ? 'Buscando o CEP…' : 'Completar o endereço pelo CEP'}

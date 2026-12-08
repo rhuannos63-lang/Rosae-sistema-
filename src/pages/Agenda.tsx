@@ -226,7 +226,7 @@ function Semana({ dias, hoje, eventos, linhas, abrir, abrirDia, nova, mes, aoSol
           {numeros && (
             <div className="ag-celula-topo">
               <span className="ag-num">{Number(d.slice(8, 10))}{d.slice(8, 10) === '01' && <small> {nomeMes(d).split(' ')[0].slice(0, 3)}</small>}</span>
-              {feriadoEm(d) && <span className={`ag-feriado${feriadoEm(d)!.tipo === 'facultativo' ? ' facultativo' : ''}`} title={feriadoEm(d)!.tipo === 'facultativo' ? 'Ponto facultativo' : 'Feriado'}>{feriadoEm(d)!.nome}</span>}
+              {feriadoEm(d) && <span className={`ag-feriado${feriadoEm(d)!.tipo === 'facultativo' ? ' facultativo' : ''}`} title={`${feriadoEm(d)!.nome}${feriadoEm(d)!.tipo === 'facultativo' ? ' (ponto facultativo)' : ''}`}>{feriadoEm(d)!.curto}</span>}
               <button type="button" className="ag-add" aria-label={`Nova tarefa em ${formatarData(d)}`} onClick={(ev) => { ev.stopPropagation(); nova(d); }}><Icone nome="mais" /></button>
             </div>
           )}
