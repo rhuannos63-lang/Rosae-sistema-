@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Icone } from './Icone';
 import { useAuth } from '../auth/AuthProvider';
@@ -6,6 +6,7 @@ import { BuscaRapida, useBuscaRapida } from './BuscaRapida';
 import { ComoFunciona } from './ComoFunciona';
 import { CentralAvisos } from './CentralAvisos';
 import { useAparencia, type Modo } from '../lib/aparencia';
+import { registrarUso } from '../lib/uso';
 import { abaAtual, departamentosVisiveis, localizar, type Departamento } from '../core/departamentos';
 
 const PROXIMO: Record<Modo, Modo> = { auto: 'claro', claro: 'escuro', escuro: 'auto' };
@@ -140,6 +141,7 @@ export function Layout() {
   const local = useLocation();
   const [busca, setBusca] = useBuscaRapida();
   const atual = localizar(local.pathname, deps);
+  useEffect(() => registrarUso(local.pathname), [local.pathname]);
   const ehMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
   const destinos: Item[] = [
     { para: '/', rotulo: 'Início', icone: 'inicio' },

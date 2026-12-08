@@ -1,0 +1,54 @@
+name: Auditoria semanal
+# Junta, só lendo o banco, os números de uso do sistema (telas abertas, erros vistos no
+# navegador, propostas paradas, envios e tarefas agendadas com falha) para a revisão
+# semanal de melhorias. Nada é gravado nem apagado no banco.
+# O repositório é público: o resultado sai criptografado com o certificado em
+# .github/auditoria/cert.pem e só a revisão (que guarda a chave privada) consegue abrir.
+on:
+  schedule:
+    - cron: '43 8 * * 1' # segunda-feira, 05:43 em Brasília
+  workflow_dispatch:
+    inputs:
+      dias:
+        description: 'Quantos dias olhar para trás'
+        default: '7'
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/auditoria.yml', 'supabase/auditoria/**']
+concurrency: auditoria
+permissions:
+  contents: read
+jobs:
+  resumo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ler o resumo (só leitura)
+        run: |
+          REF=$(jq -r .projeto_ref src/config.publico.json)
+          if [ "$REF" = "null" ] || [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "Supabase não configurado."; exit 0; fi
+          DIAS="${{ inputs.dias }}"; DIAS="${DIAS:-7}"
+          case "$DIAS" in ''|*[!0-9]*) DIAS=7;; esac
+          SQL=$(sed "s/auditoria_resumo(7) as resumo/auditoria_resumo($DIAS) as resumo/" supabase/auditoria/resumo.sql)
+          jq -n --arg q "$SQL" '{query: $q}' > corpo.json
+          CODIGO=$(curl -sS -o saida.json -w '%{http_code}' -X POST \
+            "https://api.supabase.com/v1/projects/$REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" \
+            --data @corpo.json)
+          echo "API: $CODIGO"
+          if [ "$CODIGO" -ge 300 ]; then echo "Falhou (detalhe vai criptografado)."; fi
+          jq . saida.json > /dev/null 2>&1 || { jq -Rs '{texto: .}' saida.json > s2.json; mv s2.json saida.json; }
+          jq -n --arg c "$CODIGO" --arg em "$(date -u +%FT%TZ)" --slurpfile s saida.json \
+            '{http: ($c|tonumber), lido_em: $em, resultado: $s[0]}' > resumo.json
+          openssl cms -encrypt -binary -aes256 -in resumo.json -out resumo.p7 -outform DER .github/auditoria/cert.pem
+          rm -f saida.json resumo.json corpo.json
+          echo "Resumo pronto e criptografado ($(stat -c %s resumo.p7) bytes)." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: auditoria-resumo
+          path: resumo.p7
+          retention-days: 30
+          if-no-files-found: ignore
