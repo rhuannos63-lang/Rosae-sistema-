@@ -18,6 +18,7 @@ on:
 concurrency: auditoria
 permissions:
   contents: read
+  checks: write
 jobs:
   resumo:
     runs-on: ubuntu-latest
@@ -43,8 +44,19 @@ jobs:
           jq . saida.json > /dev/null 2>&1 || { jq -Rs '{texto: .}' saida.json > s2.json; mv s2.json saida.json; }
           jq -n --arg c "$CODIGO" --arg em "$(date -u +%FT%TZ)" --slurpfile s saida.json \
             '{http: ($c|tonumber), lido_em: $em, resultado: $s[0]}' > resumo.json
-          openssl cms -encrypt -binary -aes256 -in resumo.json -out resumo.p7 -outform DER .github/auditoria/cert.pem
-          rm -f saida.json resumo.json corpo.json
+          gzip -9 -n resumo.json
+          openssl cms -encrypt -binary -aes256 -in resumo.json.gz -out resumo.p7 -outform DER .github/auditoria/cert.pem
+          # Também como "check" do commit (a revisão lê pela API do GitHub, sem baixar arquivos).
+          base64 -w0 resumo.p7 > resumo.b64
+          if [ "$(stat -c %s resumo.b64)" -lt 65000 ]; then
+            jq -n --arg sha "$GITHUB_SHA" --rawfile t resumo.b64 \
+              '{name: "auditoria-resumo", head_sha: $sha, status: "completed", conclusion: "neutral",
+                output: {title: "Resumo criptografado", summary: "Resumo da auditoria (criptografado).", text: $t}}' > check.json
+            curl -sS -o /dev/null -w "check: %{http_code}\n" -X POST \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/check-runs" \
+              -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" --data @check.json
+          fi
+          rm -f saida.json resumo.json.gz corpo.json check.json resumo.b64
           echo "Resumo pronto e criptografado ($(stat -c %s resumo.p7) bytes)." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
