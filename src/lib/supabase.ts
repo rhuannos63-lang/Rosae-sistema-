@@ -32,5 +32,7 @@ export function mensagemErro(e: unknown): string {
   if (/row-level security|permission denied/i.test(msg)) return 'Você não tem permissão para esta ação.';
   if (/duplicate key/i.test(msg)) return 'Já existe um registro com estes dados.';
   if (/Password should be at least/i.test(msg)) return 'A senha precisa ter pelo menos 8 caracteres.';
+  // Erro que a pessoa viu na tela entra na auditoria (sem travar nada).
+  void import('./uso').then((u) => u.registrarErro(`[tela] ${msg}`), () => undefined);
   return msg;
 }

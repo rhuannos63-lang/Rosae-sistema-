@@ -1,6 +1,7 @@
 // Agenda: regras puras (sem banco). Tarefas que se repetem, grade do mês e da semana,
 // faixas de vários dias empilhadas sem sobrepor e mudança de data mantendo a duração.
 import { somarDias } from './datas';
+import { ehFeriado } from './feriados';
 
 export type Categoria = 'tarefa' | 'reuniao' | 'visita' | 'ligacao' | 'prazo' | 'pessoal' | 'trabalho';
 export type Fonte = 'tarefa' | 'etapa' | 'material' | 'receber' | 'pagar' | 'proposta' | 'comercial';
@@ -275,14 +276,14 @@ export function resumoDoDia(eventos: Evento[], dia: string): { total: number; fe
 // ---------------------------------------------------------------------
 export type HorasItem = { chave: string; titulo: string; fonte: Fonte; cor: string; dias: number; horas: number; link?: string };
 
-/** Dias úteis (segunda a sexta) entre duas datas, inclusive. */
+/** Dias úteis (segunda a sexta, menos feriados nacionais e do RJ) entre duas datas, inclusive. */
 export function diasUteis(de: string, ate: string): number {
   if (ate < de) return 0;
   let n = 0;
   for (let d = de; d <= ate; d = somarDiasIso(d, 1)) {
     const [a, m, dd] = d.split('-').map(Number);
     const dow = new Date(Date.UTC(a, m - 1, dd)).getUTCDay();
-    if (dow !== 0 && dow !== 6) n += 1;
+    if (dow !== 0 && dow !== 6 && !ehFeriado(d)) n += 1;
   }
   return n;
 }
