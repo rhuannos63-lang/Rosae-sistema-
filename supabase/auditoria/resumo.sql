@@ -55,6 +55,19 @@ begin
     'parcelas_vencidas', pg_temp.auditoria_contar(
       'select count(*) from parcela x join v_parcela_interna p on p.id = x.id join lancamento l on l.id = x.lancamento_id where not l.cancelado and x.vencimento < now()::date and p.pago < x.valor'),
     'pendencias_abertas', pg_temp.auditoria_contar('select count(*) from pendencia where estado = ''aberta'''),
+    -- Pontos da auditoria de 2026-12-11 (o que travava uso real), para ver se voltaram:
+    'empresa_pronta_para_contrato', pg_temp.auditoria_json(
+      'select length(regexp_replace(coalesce(cnpj, ''''), ''\D'', '''', ''g'')) in (11, 14) tem_documento, length(trim(coalesce(endereco, ''''))) >= 8 tem_endereco, coalesce(registro_conferido, false) crea_conferido, provisao_impostos_pct is not null tem_provisao, reserva_minima is not null tem_reserva, pro_labore_planejado is not null tem_pro_labore from empresa limit 1'),
+    'obras_campo_sem_custo', pg_temp.auditoria_contar(
+      'select count(*) from obra o where not o.arquivado and o.status in (''contratada'', ''em_execucao'', ''concluida_fisicamente'') and coalesce(o.modo, ''obra'') <> ''escritorio'' and not exists (select 1 from lancamento l where l.obra_id = o.id and l.tipo = ''pagar'' and not l.cancelado) and not exists (select 1 from contratacao c where c.obra_id = o.id and c.estado <> ''cancelada'')'),
+    'parcelas_centavos_quebrados', pg_temp.auditoria_contar(
+      'select count(*) from parcela x join v_parcela_interna p on p.id = x.id join lancamento l on l.id = x.lancamento_id where not l.cancelado and l.tipo = ''receber'' and p.pago < x.valor and x.valor <> trunc(x.valor)'),
+    'clientes_sem_documento', pg_temp.auditoria_contar(
+      'select count(*) from pessoa where eh_cliente and not arquivado and length(regexp_replace(coalesce(documento, ''''), ''\D'', '''', ''g'')) not in (11, 14)'),
+    'contratos_por_estado', pg_temp.auditoria_json('select estado, count(*)::int n from contrato group by estado order by 2 desc'),
+    'obras_em_execucao_sem_avanco', pg_temp.auditoria_contar(
+      'select count(*) from obra o where o.status = ''em_execucao'' and not o.arquivado and not exists (select 1 from etapa e where e.obra_id = o.id and e.estado in (''em_execucao'', ''executado'', ''conferido''))'),
+    'documentos_obra', pg_temp.auditoria_json('select natureza, count(*)::int n from arquivo where obra_id is not null group by natureza order by 2 desc'),
     'tarefas_atrasadas', pg_temp.auditoria_contar('select count(*) from tarefa where not concluida and repetir = ''nao'' and coalesce(data_fim, data) < now()::date'),
     'emails_com_erro', pg_temp.auditoria_json(format(
       'select estado, left(coalesce(erro, ''''), 200) erro, count(*)::int n from envio_email where criado_em >= %L and estado not in (''enviado'', ''entregue'', ''aberto'') group by 1, 2 order by 3 desc limit 10', desde)),

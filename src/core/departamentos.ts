@@ -4,7 +4,15 @@
 export type Acesso = 'todos' | 'comercial' | 'financeiro' | 'admin';
 export type Aba = { para: string; rotulo: string; acesso?: Acesso };
 /** Subpasta do menu. Com `abas`, junta várias telas parecidas numa entrada só, com abas no topo. */
-export type Subpasta = { para: string; rotulo: string; icone: string; descricao: string; acesso?: Acesso; abas?: Aba[] };
+export type Subpasta = { para: string; rotulo: string; icone: string; descricao: string; acesso?: Acesso; abas?: Aba[]; implantacao?: boolean };
+
+/** Recursos que dependem de configuração externa (chave de IA, número de WhatsApp): o menu mostra "em implantação" até ligar. */
+const CHAVE_IA = 'rosae.ia.pronta';
+export function marcarIaPronta(pronta: boolean) { try { if (pronta) localStorage.setItem(CHAVE_IA, '1'); else localStorage.removeItem(CHAVE_IA); } catch { /* sem armazenamento */ } }
+export function emImplantacao(s: Pick<Subpasta, 'implantacao'>): boolean {
+  if (!s.implantacao) return false;
+  try { return localStorage.getItem(CHAVE_IA) !== '1'; } catch { return true; }
+}
 export type Ligacao = { com: IdDepartamento; texto: string };
 export type IdDepartamento = 'comercial' | 'obras' | 'financeiro' | 'empresa';
 export type Departamento = {
@@ -73,7 +81,6 @@ export const DEPARTAMENTOS: Departamento[] = [
     id: 'empresa', nome: 'Empresa e Sistema', curto: 'Empresa', icone: 'pasta', acesso: 'todos',
     resumo: 'Cadastros usados por todos os departamentos, dados da ROSAE, aparência e ajuda.',
     subpastas: [
-      { para: '/assistente', rotulo: 'Assistente IA', icone: 'varinha', descricao: 'Converse para consultar e lançar dados, aqui ou pelo WhatsApp.' },
       { para: '/pessoas', rotulo: 'Cadastros', icone: 'pessoas', descricao: 'Clientes, parceiros, prestadores e fornecedores.' },
       {
         para: '/configuracoes', rotulo: 'Configurações', icone: 'config', descricao: 'Dados da ROSAE, usuários, segurança, aparência e lixeira.',
@@ -83,6 +90,7 @@ export const DEPARTAMENTOS: Departamento[] = [
           { para: '/lixeira', rotulo: 'Lixeira', acesso: 'admin' },
         ],
       },
+      { para: '/assistente', rotulo: 'Assistente IA', icone: 'varinha', descricao: 'Converse para consultar e lançar dados, aqui ou pelo WhatsApp. Precisa da chave da IA para funcionar.', implantacao: true },
       {
         para: '/manual', rotulo: 'Ajuda', icone: 'ajuda', descricao: 'Manual passo a passo e respostas curtas por tarefa.',
         abas: [

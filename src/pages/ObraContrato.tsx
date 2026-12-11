@@ -16,6 +16,7 @@ import {
   servicosDoContrato, textoHonorarios, tituloContrato, totalEscopo, type Clausula, type RevisaoJuridica, type ClausulaContrato, type ConteudoContrato, type Honorarios, type ModeloContrato, type Parte,
 } from '../core/contrato';
 import type { Perfil } from '../core/jornada';
+import { faltasEmpresa, textoFaltas } from '../core/empresa';
 import { ESTADO_PROPOSTA, type Contrato, type Empresa, type EstadoProposta, type Obra, type Pessoa } from '../lib/tipos';
 
 const ESTADO_CONTRATO: Record<Contrato['estado'], { rotulo: string; classe: string }> = {
@@ -49,25 +50,32 @@ export function ContratoObra({ obra, aoMudar }: { obra: Obra & { cliente: { nome
   const [aditivo, setAditivo] = useState(false);
   const [params, setParams] = useSearchParams();
   const { dados, erro: erroCarga, carregando, recarregar } = useConsulta(async () => {
-    const [c, a, s] = await Promise.all([
+    const [c, a, s, e] = await Promise.all([
       supabase.from('contrato').select('*').eq('obra_id', obra.id).order('criado_em', { ascending: false }),
       supabase.from('proposta').select('id, codigo, titulo, estado, versao_aprovada_id, aprovada_em, versoes:proposta_versao!proposta_versao_proposta_id_fkey(id, numero, valor_total, emitida)').eq('obra_id', obra.id).eq('tipo', 'aditivo').order('criado_em'),
       supabase.from('servico').select('origem_versao_id').eq('obra_id', obra.id).not('origem_versao_id', 'is', null),
+      supabase.from('empresa').select('cnpj, endereco, registro_profissional, registro_conferido').maybeSingle(),
     ]);
-    return { contratos: ok(c) as Contrato[], aditivos: ok(a) as AditivoLista[], incorporados: new Set((ok(s) as { origem_versao_id: string }[]).map((x) => x.origem_versao_id)) };
+    return {
+      contratos: ok(c) as Contrato[], aditivos: ok(a) as AditivoLista[], incorporados: new Set((ok(s) as { origem_versao_id: string }[]).map((x) => x.origem_versao_id)),
+      faltas: faltasEmpresa(ok(e) as Parameters<typeof faltasEmpresa>[0]),
+    };
   }, [obra.id]);
 
   const atual = dados?.contratos.find((c) => c.estado !== 'cancelado') ?? null;
-  // Proposta aceita e ainda sem contrato (vindo da proposta, do funil ou da aba): o gerador
-  // abre sozinho. Com ?gerar=1, abre também o rascunho já salvo.
+  // O gerador só abre quando pedido (botão ou ?gerar=1, vindo da proposta ou do funil).
+  // Antes abria sozinho ao visitar a aba, com risco de salvar contrato com "[a definir]".
   const [abriuSozinho, setAbriuSozinho] = useState(false);
+  const faltas = dados?.faltas ?? [];
   useEffect(() => {
     if (!dados || abriuSozinho) return;
     setAbriuSozinho(true);
     const pediu = params.get('gerar') === '1';
-    if (pediu) { const p = new URLSearchParams(params); p.delete('gerar'); setParams(p, { replace: true }); }
-    if (!atual && (pediu || (obra.proposta_versao_id && dados.contratos.length === 0))) setGerar('novo');
-    else if (pediu && atual?.estado === 'rascunho') setGerar(atual);
+    if (!pediu) return;
+    const p = new URLSearchParams(params); p.delete('gerar'); setParams(p, { replace: true });
+    if (dados.faltas.length) return;
+    if (!atual) setGerar('novo');
+    else if (atual.estado === 'rascunho') setGerar(atual);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dados]);
   if (carregando && !dados) return <Carregando />;
@@ -83,6 +91,7 @@ export function ContratoObra({ obra, aoMudar }: { obra: Obra & { cliente: { nome
   }
   async function emitir() {
     if (!atual) return;
+    if (faltas.length) return setErro(`Complete os dados da ROSAE antes de emitir: ${textoFaltas(faltas)}.`);
     if (atual.conteudo.faltando.length && !window.confirm(`Ainda faltam dados: ${atual.conteudo.faltando.map(ROTULO_FALTANDO).join(', ')}. Eles sairão como “[a definir]”. Emitir mesmo assim?`)) return;
     exec(supabase.rpc('emitir_contrato', { p_id: atual.id }), 'Contrato emitido e congelado. Imprima ou salve em PDF para assinatura.');
   }
@@ -125,9 +134,14 @@ export function ContratoObra({ obra, aoMudar }: { obra: Obra & { cliente: { nome
           <h2>Contrato</h2>
           <div className="row">
             <Link className="btn-link" to="/clausulas">Biblioteca de cláusulas</Link>
-            {!atual && <button className="btn-primario" onClick={() => setGerar('novo')}><Icone nome="documento" /> Gerar contrato</button>}
+            {!atual && <button className="btn-primario" disabled={faltas.length > 0} title={faltas.length ? 'Complete os dados da ROSAE primeiro' : undefined} onClick={() => setGerar('novo')}><Icone nome="documento" /> Gerar contrato</button>}
           </div>
         </div>
+        {faltas.length > 0 && (!atual || atual.estado === 'rascunho') && (
+          <div className="aviso" style={{ marginBottom: 10 }}>
+            <span><b>Contrato bloqueado até completar os dados da ROSAE:</b> {textoFaltas(faltas)}. <Link to="/configuracoes">Completar em Configurações</Link></span>
+          </div>
+        )}
         <Erro mensagem={erro ?? erroCarga} />
         {!atual ? (
           <Vazio titulo="Nenhum contrato ativo"><p>O contrato é montado com a proposta aceita, os dados do cliente e da ROSAE e as cláusulas próprias do tipo de serviço, com a base legal citada (Código Civil, Código de Defesa do Consumidor, ART e normas ABNT). Você revisa e edita tudo antes de emitir.</p></Vazio>

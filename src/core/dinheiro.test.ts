@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { doBanco, paraBanco, lerDigitado, formatar, ratear, dividirEmParcelas, somar } from './dinheiro';
+import { ratearRedondo, arredondarValores, doBanco, paraBanco, lerDigitado, formatar, ratear, dividirEmParcelas, somar } from './dinheiro';
 
 describe('dinheiro', () => {
   it('lê valores do banco sem erro de ponto flutuante', () => {
@@ -44,7 +44,7 @@ describe('dinheiro', () => {
   });
 
   it('divide em parcelas iguais', () => {
-    expect(dividirEmParcelas(100000, 3)).toEqual([33334, 33333, 33333]);
+    expect(dividirEmParcelas(100000, 3)).toEqual([33300, 33300, 33400]);
     expect(() => dividirEmParcelas(100, 0)).toThrow();
   });
 
@@ -52,4 +52,17 @@ describe('dinheiro', () => {
     expect(() => doBanco('10000000000000.00')).toThrow();
     expect(lerDigitado('10.000.000.000.000,00')).toBeNull();
   });
+});
+
+describe('ratearRedondo (parcelas sem centavos quebrados)', () => {
+  it('3 parcelas de R$ 2.700,00 ficam iguais e redondas', () => expect(ratearRedondo(270000, [1, 1, 1])).toEqual([90000, 90000, 90000]));
+  it('R$ 1.000 em 3: a diferença vai para a última', () => expect(ratearRedondo(100000, [1, 1, 1])).toEqual([33300, 33300, 33400]));
+  it('total com centavos: os centavos ficam só na última', () => {
+    const r = ratearRedondo(315050, [30, 35, 35]);
+    expect(r.slice(0, 2).every((v) => v % 100 === 0)).toBe(true);
+    expect(r.reduce((a, b) => a + b, 0)).toBe(315050);
+  });
+  it('caso da auditoria: R$ 900,01 + R$ 1.079,99 vira redondo', () => expect(arredondarValores([90001, 107999])).toEqual([90000, 108000]));
+  it('valor pequeno demais cai no rateio exato', () => expect(ratearRedondo(3, [1, 1, 1])).toEqual([1, 1, 1]));
+  it('dividirEmParcelas também sai redondo', () => expect(dividirEmParcelas(100000, 3)).toEqual([33300, 33300, 33400]));
 });

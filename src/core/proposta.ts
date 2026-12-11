@@ -1,7 +1,7 @@
 // Modelo do conteúdo de uma versão de proposta e cálculos puros.
 // Valores guardados em reais no JSON (o banco confere as somas em numeric);
 // todas as contas aqui são feitas em centavos inteiros.
-import { formatar, paraBanco, doBanco, ratear, somar, type Centavos } from './dinheiro';
+import { formatar, paraBanco, doBanco, ratear, ratearRedondo, somar, type Centavos } from './dinheiro';
 
 const reais = (c: Centavos): number => Number(paraBanco(c));
 
@@ -246,10 +246,10 @@ export function pendencias(c: Conteudo, aditivo = false): string[] {
   return Array.from(new Set(p));
 }
 
-/** Divide o total em parcelas por percentuais (soma exata pelo maior resto). */
+/** Divide o total em parcelas por percentuais: reais inteiros, centavos na primeira, soma exata. */
 export function parcelasPorPercentual(total: Centavos, partes: { descricao: string; percentual: number; quando?: string }[]): ParcelaProposta[] {
   const pesos = partes.map((p) => Math.max(0, p.percentual));
-  const valores = ratear(total, pesos);
+  const valores = ratearRedondo(total, pesos);
   return partes.map((p, k) => ({ descricao: p.descricao, quando: p.quando, valor: reais(valores[k]) }));
 }
 
@@ -462,7 +462,7 @@ export function acompanharTotal(antes: Conteudo, depois: Conteudo): Conteudo {
   const parcelas = r.pagamento.parcelas;
   const pesos = parcelas.map((p) => Math.max(0, paraCentavos(p.valor)));
   if (tD > 0 && parcelas.length > 0 && somaParcelas(antes) === tA && pesos.some((p) => p > 0)) {
-    const novos = ratear(tD, pesos);
+    const novos = ratearRedondo(tD, pesos);
     r = { ...r, pagamento: { ...r.pagamento, parcelas: parcelas.map((p, k) => ({ ...p, valor: reais(novos[k]) })) } };
   }
   if (r.opcoes?.some((o) => o.principal)) r = { ...r, opcoes: r.opcoes.map((o) => (o.principal ? { ...o, valor: reais(tD) } : o)) };
@@ -511,7 +511,7 @@ export function parcelasAoTotal(c: Conteudo): Conteudo {
   const ps = c.pagamento.parcelas;
   if (!ps.length || total <= 0) return c;
   const pesos = ps.map((p) => Math.max(0, paraCentavos(p.valor)));
-  const novos = ratear(total, pesos.some((p) => p > 0) ? pesos : ps.map(() => 1));
+  const novos = ratearRedondo(total, pesos.some((p) => p > 0) ? pesos : ps.map(() => 1));
   return { ...c, pagamento: { ...c.pagamento, parcelas: ps.map((p, k) => ({ ...p, valor: reais(novos[k]) })) } };
 }
 

@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Icone } from './Icone';
 import { useAuth } from '../auth/AuthProvider';
 import { BuscaRapida, useBuscaRapida } from './BuscaRapida';
-import { ComoFunciona } from './ComoFunciona';
+// "Como funciona" só baixa quando a página aparece; não pesa no primeiro acesso.
+const ComoFunciona = lazy(() => import('./ComoFunciona').then((m) => ({ default: m.ComoFunciona })));
 import { CentralAvisos } from './CentralAvisos';
 import { useAparencia, type Modo } from '../lib/aparencia';
 import { registrarUso } from '../lib/uso';
-import { abaAtual, departamentosVisiveis, localizar, type Departamento } from '../core/departamentos';
+import { abaAtual, departamentosVisiveis, emImplantacao, localizar, type Departamento } from '../core/departamentos';
 
 const PROXIMO: Record<Modo, Modo> = { auto: 'claro', claro: 'escuro', escuro: 'auto' };
 const ROTULO_TEMA: Record<Modo, string> = { auto: 'Tema automático', claro: 'Modo claro', escuro: 'Modo escuro' };
@@ -79,7 +80,7 @@ function MenuDepartamentos({ deps }: { deps: Departamento[] }) {
             {aberto && (
               <div className="nav-sub">
                 {d.subpastas.map((s) => (
-                  <NavLink key={s.para} to={s.para} className={() => (atual?.sub?.para === s.para ? 'active' : '')}>{s.rotulo}</NavLink>
+                  <NavLink key={s.para} to={s.para} className={() => (atual?.sub?.para === s.para ? 'active' : '')}>{s.rotulo}{emImplantacao(s) && <span className="tag-implantacao">em implantação</span>}</NavLink>
                 ))}
               </div>
             )}
@@ -220,7 +221,7 @@ export function Topo({ titulo, sub, children }: { titulo: string; sub?: React.Re
         <h1>{titulo}</h1>
         {sub && <div className="sub">{sub}</div>}
       </div>
-      <div className="row"><ComoFunciona />{children}</div>
+      <div className="row"><Suspense fallback={null}><ComoFunciona /></Suspense>{children}</div>
     </div>
   );
 }
@@ -243,7 +244,7 @@ export function Mais() {
             {d.subpastas.map((s) => (
               <Link key={s.para} to={s.para} className="mais-item">
                 <span className="mais-icone"><Icone nome={s.icone} /></span>
-                {s.rotulo}
+                {s.rotulo}{emImplantacao(s) && <span className="tag-implantacao">em implantação</span>}
               </Link>
             ))}
           </div>
