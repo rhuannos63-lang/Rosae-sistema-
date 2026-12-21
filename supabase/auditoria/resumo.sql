@@ -46,7 +46,12 @@ begin
     'enviadas_sem_resposta', pg_temp.auditoria_json(
       'select codigo, (now()::date - atualizado_em::date) dias from proposta where estado = ''enviada'' and atualizado_em < now() - interval ''7 days'' order by atualizado_em limit 20'),
     'oportunidades_sem_proxima_acao', pg_temp.auditoria_contar(
-      'select count(*) from oportunidade o join estado_funil e on e.id = o.estado_id where not o.arquivado and e.tipo = ''aberto'' and o.proxima_acao_data is null'),
+      'select count(*) from oportunidade o join estado_funil e on e.id = o.estado_id where not o.arquivado and e.tipo = ''aberto'' and o.proxima_acao_data is null and not exists (select 1 from proposta p where p.oportunidade_id = o.id and p.estado in (''enviada'', ''em_negociacao'', ''aprovada'', ''recusada''))'),
+    'oportunidades_paradas', pg_temp.auditoria_json(
+      'select o.codigo, ef.nome fase, (now()::date - o.atualizado_em::date) dias_parada from oportunidade o join estado_funil ef on ef.id = o.estado_id where not o.arquivado and ef.tipo = ''aberto'' and o.proxima_acao_data is null and not exists (select 1 from proposta p where p.oportunidade_id = o.id and p.estado in (''enviada'', ''em_negociacao'', ''aprovada'', ''recusada'')) order by o.atualizado_em limit 10'),
+    'propostas_validade_vencida', pg_temp.auditoria_json(
+      'select p.codigo, max(v.validade) validade from proposta p join proposta_versao v on v.proposta_id = p.id where p.estado in (''enviada'', ''em_negociacao'') group by p.codigo having max(v.validade) < now()::date'),
+    'uso_dias_ativos', pg_temp.auditoria_contar(format('select count(distinct dia) from uso_diario where dia >= %L', desde::date)),
     'oportunidades_acao_atrasada', pg_temp.auditoria_contar(
       'select count(*) from oportunidade o join estado_funil e on e.id = o.estado_id where not o.arquivado and e.tipo = ''aberto'' and o.proxima_acao_data < now()::date'),
     'obras_por_status', pg_temp.auditoria_json('select status, coalesce(modo, ''?'') modo, count(*)::int n from obra where not arquivado group by 1, 2 order by 3 desc'),
