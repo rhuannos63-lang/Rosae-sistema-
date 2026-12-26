@@ -1,6 +1,8 @@
 // Resumo da obra no topo da "Visão geral": andamento, o que acontece agora e o dinheiro,
 // para bater o olho e saber como a obra está sem abrir cada aba.
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AtualizacaoRapida } from './AtualizacaoRapida';
 import { supabase } from '../lib/supabase';
 import { useConsulta, ok } from '../lib/consulta';
 import { formatarData, hoje } from '../core/datas';
@@ -23,13 +25,15 @@ export function momentoDaObra(etapas: Pick<Etapa, 'nome' | 'estado' | 'inicio_pr
   return { agora, proxima, atrasadas, fim };
 }
 
-export function ObraResumo({ obraId, previsaoFim, resumo, parcelas }: {
+export function ObraResumo({ obraId, previsaoFim, resumo, parcelas, ehAdm, aoLancarCusto, aoMudar }: {
   obraId: string; previsaoFim: string | null;
   resumo: Record<string, string> | null; parcelas: VParcela[];
+  ehAdm?: boolean; aoLancarCusto?: () => void; aoMudar?: () => void;
 }) {
-  const { dados } = useConsulta(async () => {
+  const [atualizar, setAtualizar] = useState(false);
+  const { dados, recarregar } = useConsulta(async () => {
     const [e, p] = await Promise.all([
-      supabase.from('etapa').select('nome, estado, inicio_previsto, fim_previsto').eq('obra_id', obraId),
+      supabase.from('etapa').select('id, nome, estado, ordem, inicio_previsto, fim_previsto').eq('obra_id', obraId).order('ordem'),
       supabase.rpc('progresso_obra', { p_obra: obraId }),
     ]);
     return { etapas: (ok(e) ?? []) as Etapa[], progresso: ok(p) as Progresso | null };
@@ -47,6 +51,14 @@ export function ObraResumo({ obraId, previsaoFim, resumo, parcelas }: {
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0];
 
   return (
+    <>
+    {ehAdm && (
+      <div className="obra-acoes-rapidas">
+        <button className="btn-primario" onClick={() => setAtualizar(true)}><Icone nome="camera" /> Atualizar a obra</button>
+        {aoLancarCusto && <button className="btn-secundario" onClick={aoLancarCusto}><Icone nome="mais" /> Lançar custo</button>}
+      </div>
+    )}
+    {atualizar && <AtualizacaoRapida obraId={obraId} etapas={(dados?.etapas ?? []) as { id: string; nome: string; estado: string }[]} aoFechar={() => setAtualizar(false)} aoSalvar={() => { setAtualizar(false); recarregar(); aoMudar?.(); }} />}
     <div className="obra-resumo">
       <section className="obra-resumo-bloco">
         <span className="obra-resumo-rot">Andamento</span>
@@ -72,5 +84,6 @@ export function ObraResumo({ obraId, previsaoFim, resumo, parcelas }: {
         </section>
       )}
     </div>
+    </>
   );
 }

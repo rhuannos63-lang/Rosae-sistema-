@@ -115,7 +115,7 @@ export function RelatorioFinanceiro() {
                           <td className="right num">{formatar(rec)}</td>
                           <td className="right num">{formatar(d(o.pago))}</td>
                           <td className={`right num ${res < 0 ? 'desfavoravel' : 'favoravel'}`}>{formatar(res)}</td>
-                          <td className="right num">{rec ? `${Math.round((res / rec) * 100)}%` : '—'}</td>
+                          <td className="right num">{rec && !d(o.pago) && !d(o.a_pagar) ? <span className="selo alerta" title="Nenhum custo lançado: a margem real é menor">sem custo lançado</span> : rec ? `${Math.round((res / rec) * 100)}%` : '—'}</td>
                           <td className="right num">{formatar(d(o.a_receber))}</td>
                           <td className="right num">{formatar(d(o.a_pagar))}</td>
                         </tr>

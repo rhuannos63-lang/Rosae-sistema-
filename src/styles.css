@@ -2924,3 +2924,21 @@ button.bi-faixa-item:hover { background: var(--verde-tinta); }
 .ag-feriado { flex: 1; min-width: 0; margin: 0 2px; font-size: .66rem; font-weight: 600; color: var(--alerta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ag-feriado.facultativo { color: var(--texto-3); font-weight: 500; }
 .ag-feriado-txt { color: var(--alerta); font-weight: 600; }
+
+/* Atualização rápida da obra (2026-12-11): botões grandes no topo da visão geral, fáceis no celular. */
+.obra-acoes-rapidas { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+@media (max-width: 640px) {
+  .obra-acoes-rapidas > button { flex: 1 1 0; justify-content: center; min-height: 46px; }
+}
+
+/* Documentos da obra (2026-12-11) */
+.doc-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.doc-cartao { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio, 16px); color: inherit; text-decoration: none; }
+a.doc-cartao:hover { border-color: var(--marca, var(--grafite)); }
+.doc-cartao b { font-size: 1.15rem; }
+.doc-cartao-rot { font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--texto-2); font-weight: 600; }
+.doc-lista { list-style: none; margin: 0; padding: 0; }
+.doc-lista li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.doc-lista li:last-child { border-bottom: 0; }
+.doc-nome { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tag-implantacao { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 0.62rem; font-weight: 600; letter-spacing: 0.02em; vertical-align: middle; color: var(--texto-2); border: 1px dashed var(--linha-forte, var(--linha)); text-transform: none; }

@@ -8,7 +8,7 @@ import { Icone } from '../components/Icone';
 import { ComoFunciona } from '../components/ComoFunciona';
 import { doBanco, formatar } from '../core/dinheiro';
 import { formatarData, hoje } from '../core/datas';
-import { type Departamento as Dep } from '../core/departamentos';
+import { emImplantacao, type Departamento as Dep } from '../core/departamentos';
 import type { ItemPendencia } from './Pendencias';
 import { carregarResumoPropostas } from '../lib/propostasSituacao';
 import { detalheComCliente } from '../core/situacaoProposta';
@@ -118,7 +118,7 @@ export function Departamento() {
           <Link key={s.para} to={s.para} className="dep-pasta">
             <span className="dep-pasta-icone"><Icone nome={s.icone} /></span>
             <span className="dep-pasta-texto">
-              <b>{s.rotulo}</b>
+              <b>{s.rotulo}{emImplantacao(s) && <span className="tag-implantacao">em implantação</span>}</b>
               <span>{s.descricao}</span>
             </span>
             {resumo?.selos[s.para] && <span className="dep-pasta-selo">{resumo.selos[s.para]}</span>}

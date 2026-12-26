@@ -12,6 +12,7 @@ import { formatarData } from '../core/datas';
 import { MODELO_CONTRATACAO, SITUACAO, STATUS_OBRA, TIPOS_SERVICO, type Obra, type ObraFinanceiro, type Pessoa, type StatusObra, type VParcela } from '../lib/tipos';
 import { PessoaForm } from './Pessoas';
 import { LancamentoForm } from './Financeiro';
+import { DocumentosObra } from '../components/DocumentosObra';
 import { Contratacoes, ResultadoServicos } from './ObraFinanceiro';
 import { Cronograma } from './ObraCronograma';
 import { Materiais } from './ObraMateriais';
@@ -270,7 +271,7 @@ function ObraForm({ obra, financeiro, aoFechar, aoSalvar }: { obra: Obra | null;
 type Ambiente = { id: string; nome: string; ordem: number };
 type Servico = { id: string; nome: string; descricao: string | null; ordem: number; arquivado: boolean };
 
-const ABAS_OBRA = [['visao', 'Visão geral'], ['cronograma', 'Cronograma'], ['materiais', 'Materiais'], ['diario', 'Diário e fotos'], ['fichas', 'Fichas'], ['medicoes', 'Medições'], ['contrato', 'Contrato'], ['portal', 'Portal do cliente'], ['financeiro', 'Financeiro']] as const;
+const ABAS_OBRA = [['visao', 'Visão geral'], ['cronograma', 'Cronograma'], ['materiais', 'Materiais'], ['diario', 'Diário e fotos'], ['fichas', 'Fichas'], ['medicoes', 'Medições'], ['contrato', 'Contrato'], ['documentos', 'Documentos'], ['portal', 'Portal do cliente'], ['financeiro', 'Financeiro']] as const;
 type AbaObra = (typeof ABAS_OBRA)[number][0];
 
 export function ObraDetalhe() {
@@ -278,7 +279,7 @@ export function ObraDetalhe() {
   const { podeFinanceiro, usuario } = useAuth();
   const ehAdm = usuario?.papel === 'administrador' || usuario?.papel === 'administrativo';
   const [params, setParams] = useSearchParams();
-  const abas = ABAS_OBRA.filter(([k]) => ((k !== 'contrato' && k !== 'portal' && k !== 'medicoes') || ehAdm) && (k !== 'financeiro' || podeFinanceiro));
+  const abas = ABAS_OBRA.filter(([k]) => ((k !== 'contrato' && k !== 'portal' && k !== 'medicoes' && k !== 'documentos') || ehAdm) && (k !== 'financeiro' || podeFinanceiro));
   const aba: AbaObra = (abas.find(([k]) => k === params.get('aba'))?.[0] ?? 'visao') as AbaObra;
   const [editar, setEditar] = useState(false);
   const [novoLanc, setNovoLanc] = useState<'receber' | 'pagar' | null>(null);
@@ -338,7 +339,7 @@ export function ObraDetalhe() {
         ))}
       </nav>
 
-      {aba === 'visao' && <ObraResumo obraId={obra.id} previsaoFim={obra.data_previsao_fim} resumo={podeFinanceiro ? resumo : null} parcelas={parcelas} />}
+      {aba === 'visao' && <ObraResumo obraId={obra.id} previsaoFim={obra.data_previsao_fim} resumo={podeFinanceiro ? resumo : null} parcelas={parcelas} ehAdm={ehAdm} aoLancarCusto={podeFinanceiro ? () => setNovoLanc('pagar') : undefined} aoMudar={recarregar} />}
       {aba === 'visao' && <div className="grid grid-2">
         <div className="card">
           <h2 style={{ marginBottom: 12 }}>Dados da obra</h2>
@@ -367,6 +368,7 @@ export function ObraDetalhe() {
       {aba === 'fichas' && <FichasObra obraId={obra.id} servicos={dados.servicos} ehAdm={ehAdm} />}
       {aba === 'medicoes' && ehAdm && <MedicoesObra obra={obra} />}
       {aba === 'contrato' && ehAdm && <ContratoObra obra={obra} aoMudar={recarregar} />}
+      {aba === 'documentos' && ehAdm && <DocumentosObra obraId={obra.id} />}
       {aba === 'portal' && ehAdm && <PortalObra obra={obra} aoMudar={recarregar} />}
 
       {aba === 'financeiro' && podeFinanceiro && resumo && (

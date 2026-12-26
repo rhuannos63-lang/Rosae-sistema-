@@ -124,5 +124,31 @@ export function ratear(total: Centavos, pesos: number[]): Centavos[] {
 /** Divide em n parcelas iguais; centavos que sobram vão para as primeiras. */
 export function dividirEmParcelas(total: Centavos, n: number): Centavos[] {
   if (!Number.isInteger(n) || n < 1 || n > 120) throw new Error('Número de parcelas entre 1 e 120.');
-  return ratear(total, Array(n).fill(1));
+  return ratearRedondo(total, Array(n).fill(1));
 }
+
+/**
+ * Rateio para parcelas que o cliente vai pagar: cada parte em reais inteiros (sem
+ * R$ 900,01 / R$ 1.079,99) e a diferença, com os centavos do total, toda na última
+ * parte (a entrada fica como foi combinada). A soma continua exatamente igual ao total. Se o
+ * arredondamento deixaria alguma parte zerada ou negativa, cai no rateio exato.
+ */
+export function ratearRedondo(total: Centavos, pesos: number[], passo: Centavos = 100): Centavos[] {
+  const exato = ratear(total, pesos);
+  if (exato.length < 2 || total <= 0) return exato;
+  const ativas = exato.map((v, i) => (v !== 0 ? i : -1)).filter((i) => i >= 0);
+  if (ativas.length < 2) return exato;
+  const r = exato.map((v) => (v === 0 ? 0 : Math.round(v / passo) * passo));
+  const ultima = ativas[ativas.length - 1];
+  r[ultima] = total - r.reduce((a, v, i) => (i === ultima ? a : a + v), 0);
+  return r.some((v, i) => exato[i] > 0 && v <= 0) ? exato : r;
+}
+
+/** Valores já gravados com centavos quebrados: devolve a versão redonda, mantendo a soma. */
+export function arredondarValores(valores: Centavos[], passo: Centavos = 100): Centavos[] {
+  const total = valores.reduce((a, v) => a + v, 0);
+  return ratearRedondo(total, valores.map((v) => Math.max(0, v)), passo);
+}
+
+/** Tem centavos quebrados (não é múltiplo de R$ 1)? */
+export const temCentavos = (v: Centavos) => v % 100 !== 0;

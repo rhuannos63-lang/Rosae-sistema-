@@ -10,7 +10,7 @@ import { doBanco, formatar, somar } from '../core/dinheiro';
 import { formatarData } from '../core/datas';
 import { faltaReceber, percentualRecebido } from '../core/recebimentos';
 
-type Filtro = 'abertos' | 'quitados' | 'todos';
+type Filtro = 'vencidos' | 'abertos' | 'quitados' | 'todos';
 
 export function Recebimentos() {
   const { dados, erro, carregando, recarregar } = useConsulta(carregarContratos, []);
@@ -22,12 +22,14 @@ export function Recebimentos() {
   const todos = dados ?? [];
   const lista = useMemo(() => {
     const b = busca.trim().toLowerCase();
-    return todos.filter((c) => (filtro === 'todos' ? true : filtro === 'quitados' ? faltaReceber(c) === 0 : faltaReceber(c) > 0))
+    return todos.filter((c) => (filtro === 'todos' ? true : filtro === 'vencidos' ? doBanco(c.previsto_vencido) > 0 : filtro === 'quitados' ? faltaReceber(c) === 0 : faltaReceber(c) > 0))
       .filter((c) => !b || [c.titulo, c.codigo, c.cliente, c.obra_nome].some((x) => x?.toLowerCase().includes(b)));
   }, [todos, filtro, busca]);
   const tFechado = somar(todos.map((c) => doBanco(c.fechado)));
   const tRecebido = somar(todos.map((c) => doBanco(c.recebido)));
   const tFalta = somar(todos.map(faltaReceber));
+  const comVencido = todos.filter((c) => doBanco(c.previsto_vencido) > 0);
+  const tVencido = somar(comVencido.map((c) => doBanco(c.previsto_vencido)));
 
   return (
     <>
@@ -39,11 +41,17 @@ export function Recebimentos() {
         <div className="kpi"><div className="rotulo">Recebido de fato</div><div className="valor num">{formatar(tRecebido)}</div><div className="det">Só o que você registrou como entrado</div></div>
         <div className="kpi"><div className="rotulo">Falta receber</div><div className="valor num">{formatar(tFalta)}</div><div className="det">Fechado − recebido</div></div>
       </div>
+      {comVencido.length > 0 && filtro !== 'vencidos' && (
+        <div className="aviso" style={{ marginBottom: 14 }}>
+          <Icone nome="alerta" />
+          <span><b>{formatar(tVencido)} previsto já venceu</b> em {comVencido.length} contrato(s). Para cada um: se o cliente pagou, registre o recebimento; se o combinado mudou, ajuste as parcelas. <button className="btn-link" onClick={() => setFiltro('vencidos')}>Conferir vencidos</button></span>
+        </div>
+      )}
       <div className="card">
         <div className="row" style={{ marginBottom: 12 }}>
           <div className="segmentado">
-            {(['abertos', 'quitados', 'todos'] as const).map((f) => (
-              <button key={f} className={filtro === f ? 'ativo' : ''} onClick={() => setFiltro(f)}>{{ abertos: 'Com saldo a receber', quitados: 'Quitados', todos: 'Todos' }[f]}</button>
+            {(['vencidos', 'abertos', 'quitados', 'todos'] as const).filter((f) => f !== 'vencidos' || comVencido.length > 0 || filtro === 'vencidos').map((f) => (
+              <button key={f} className={filtro === f ? 'ativo' : ''} onClick={() => setFiltro(f)}>{{ vencidos: `Vencidos (${comVencido.length})`, abertos: 'Com saldo a receber', quitados: 'Quitados', todos: 'Todos' }[f]}</button>
             ))}
           </div>
           <input type="search" placeholder="Buscar cliente, obra ou código" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ maxWidth: 280 }} />

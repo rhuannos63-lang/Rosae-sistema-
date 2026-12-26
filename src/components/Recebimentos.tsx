@@ -6,7 +6,7 @@ import { supabase, mensagemErro } from '../lib/supabase';
 import { useConsulta, ok, novaChave } from '../lib/consulta';
 import { Ajuda, CampoValor, Erro, Modal, useToast } from './ui';
 import { Icone } from './Icone';
-import { dividirEmParcelas, doBanco, formatar, paraBanco, type Centavos } from '../core/dinheiro';
+import { arredondarValores, dividirEmParcelas, doBanco, temCentavos, formatar, paraBanco, type Centavos } from '../core/dinheiro';
 import { formatarData, hoje, somarDias, somarMeses } from '../core/datas';
 import type { ContaBancaria, VMovimento } from '../lib/tipos';
 import { agruparRecebimentos, faltaReceber, percentualRecebido } from '../core/recebimentos';
@@ -367,6 +367,12 @@ export function AjustarRecebiveis({ contrato, aoFechar, aoSalvar }: { contrato: 
           <span className={`selo ${fecha ? 'ok' : 'alerta'}`}>{fecha ? 'Parcelas fecham o que falta' : `Parcelas somam ${formatar(soma)} de ${formatar(falta)}`}</span>
           <span className="spacer" />
           {!fecha && <button type="button" className="btn-link" onClick={() => refazer()}>Dividir igual</button>}
+          {fecha && lista.filter((l) => l.valor && temCentavos(l.valor)).length > 1 && (
+            <button type="button" className="btn-link" title="Deixa cada parcela em reais inteiros; a diferença vai para a última"
+              onClick={() => { const v = arredondarValores(lista.map((l) => l.valor ?? 0)); setLinhas(lista.map((l, j) => ({ ...l, valor: v[j] }))); if (!motivo) setMotivo('Parcelas arredondadas (sem centavos quebrados)'); }}>
+              Arredondar centavos
+            </button>
+          )}
           <button type="button" className="btn-link" onClick={() => setLinhas([...lista, { valor: Math.max(0, falta - soma) || null, vencimento: lista.length ? somarMeses(lista[lista.length - 1].vencimento, 1) : primeira }])}><Icone nome="mais" /> Parcela</button>
         </div>
         <label className="campo">O que mudou (opcional)<input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: desconto combinado, pagou parte em dinheiro, mudou para 3x…" /></label>

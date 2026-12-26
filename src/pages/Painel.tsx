@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { AvisosAparelho } from '../components/AvisosAparelho';
 import { AgendaPainel } from '../components/AgendaPainel';
 import { conferirAceitesPendentes } from '../lib/avisos';
@@ -7,16 +7,21 @@ import { supabase } from '../lib/supabase';
 import { useConsulta, ok } from '../lib/consulta';
 import { useAuth } from '../auth/AuthProvider';
 import { Topo } from '../components/Layout';
-import { BotaoRecebimento } from '../components/Recebimentos';
 import { Ajuda, Carregando, Erro } from '../components/ui';
 import { Icone } from '../components/Icone';
 import { doBanco, formatar, type Centavos } from '../core/dinheiro';
 import { deslocarPeriodo, hoje, nomeMesCurto, periodo } from '../core/datas';
 import type { Empresa } from '../lib/tipos';
 import { LinhaPendencia, usePendencias } from './Pendencias';
+import { faltasEmpresa, textoFaltas } from '../core/empresa';
 import { Faisca, Medidor, NumeroAnimado } from '../components/graficos';
 import { formatarCompacto } from '../core/graficos';
-import { FluxoCaixa, ParaOndeFoi, ProjecaoCaixa } from './PainelGraficos';
+// Gráficos e a janela de recebimento baixam depois do resto: o Início aparece antes.
+const FluxoCaixa = lazy(() => import('./PainelGraficos').then((m) => ({ default: m.FluxoCaixa })));
+const ParaOndeFoi = lazy(() => import('./PainelGraficos').then((m) => ({ default: m.ParaOndeFoi })));
+const ProjecaoCaixa = lazy(() => import('./PainelGraficos').then((m) => ({ default: m.ProjecaoCaixa })));
+const BotaoRecebimento = lazy(() => import('../components/Recebimentos').then((m) => ({ default: m.BotaoRecebimento })));
+const espera = <div className="card section" style={{ minHeight: 260 }} aria-busy="true" />;
 import { ObrasEmAndamento, ProximosVencimentos } from '../components/PainelOperacao';
 
 type Comercial = { enviadas: number; em_negociacao: number; aprovadas_periodo: number; recusadas_periodo: number; rascunhos: number; oportunidades_abertas: number; acoes_atrasadas: number; cliques_whatsapp: number; formularios: number };
@@ -119,16 +124,16 @@ export function Painel() {
   const { dados, erro, carregando, recarregar } = useConsulta(async () => {
     const pa = periodo(tipo, deslocarPeriodo(tipo, ref, -1));
     const py = periodo(tipo, deslocarPeriodo('ano', ref, -1));
-    const [ind, serie, empresa, ant, anoAnt] = await Promise.all([
+    // O mesmo período do ano passado só é buscado quando você abre o comparativo.
+    const [ind, serie, empresa, ant] = await Promise.all([
       supabase.rpc('painel_indicadores', { p_inicio: p.inicio, p_fim: p.fim }),
       podeFinanceiro ? supabase.rpc('serie_mensal', { p_fim: p.fim }) : Promise.resolve({ data: [], error: null }),
       supabase.from('empresa').select('*').maybeSingle(),
       podeFinanceiro ? supabase.rpc('painel_indicadores', { p_inicio: pa.inicio, p_fim: pa.fim }) : Promise.resolve({ data: null, error: null }),
-      podeFinanceiro ? supabase.rpc('painel_indicadores', { p_inicio: py.inicio, p_fim: py.fim }) : Promise.resolve({ data: null, error: null }),
     ]);
     return {
       ind: (ok(ind) ?? {}) as Indicadores, serie: (ok(serie) ?? []) as Serie[], empresa: ok(empresa) as Empresa | null,
-      comparar: ok(ant) ? { anterior: ok(ant) as Indicadores, anoAnterior: ok(anoAnt) as Indicadores, rotuloAnt: pa.rotulo, rotuloAno: py.rotulo } : null,
+      comparar: ok(ant) ? { anterior: ok(ant) as Indicadores, ano: { inicio: py.inicio, fim: py.fim }, rotuloAnt: pa.rotulo, rotuloAno: py.rotulo } : null,
     };
   }, [p.inicio, p.fim, podeFinanceiro]);
 
@@ -139,7 +144,7 @@ export function Painel() {
   return (
     <>
       <Topo titulo={`${saudacao()}, ${primeiroNome}`} sub={<>Situação da ROSAE · {p.rotulo}</>}>
-        {podeFinanceiro && <BotaoRecebimento rotulo="Recebi um pagamento" aoMudar={() => recarregar()} />}
+        {podeFinanceiro && <Suspense fallback={<button className="btn-primario" disabled>Recebi um pagamento</button>}><BotaoRecebimento rotulo="Recebi um pagamento" aoMudar={() => recarregar()} /></Suspense>}
         <div className="segmentado" role="group" aria-label="Período">
           {(['mes', 'semestre', 'ano'] as TipoPeriodo[]).map((t) => (
             <button key={t} className={tipo === t ? 'ativo' : ''} onClick={() => setTipo(t)}>
@@ -151,6 +156,15 @@ export function Painel() {
         <button className="btn-secundario" aria-label="Próximo período" onClick={() => setRef(deslocarPeriodo(tipo, ref, 1))}>›</button>
       </Topo>
       <AvisosAparelho compacto />
+      {ehAdmin && dados && (() => {
+        const f = faltasEmpresa(dados.empresa);
+        return f.length > 0 && (
+          <div className="aviso" style={{ marginBottom: 14 }}>
+            <Icone nome="alerta" />
+            <span><b>Dados da ROSAE incompletos.</b> Contrato só é gerado com eles. Falta: {textoFaltas(f)}. <Link to="/configuracoes">Completar agora</Link></span>
+          </div>
+        );
+      })()}
       <AgendaPainel />
       <Erro mensagem={erro} />
       {carregando && !dados && <Carregando />}
@@ -237,11 +251,11 @@ function ConteudoPainel({ ind, serie, qs, rotulo, tipo, inicio, fim, aoAbrirMes,
       </div>
 
       <div className="grid bi-linha section">
-        <FluxoCaixa fim={fim} aoAbrirMes={aoAbrirMes} />
-        <ParaOndeFoi inicio={inicio} fim={fim} rotulo={rotulo} />
+        <Suspense fallback={espera}><FluxoCaixa fim={fim} aoAbrirMes={aoAbrirMes} /></Suspense>
+        <Suspense fallback={espera}><ParaOndeFoi inicio={inicio} fim={fim} rotulo={rotulo} /></Suspense>
       </div>
       <div className="grid bi-linha section">
-        <ProjecaoCaixa saldoHoje={c('saldo_contas')} />
+        <Suspense fallback={espera}><ProjecaoCaixa saldoHoje={c('saldo_contas')} /></Suspense>
         <div className="card">
           <div className="card-titulo">
             <div><h2>Metas do período</h2><div className="sub">{rotulo}</div></div>
@@ -257,7 +271,16 @@ function ConteudoPainel({ ind, serie, qs, rotulo, tipo, inicio, fim, aoAbrirMes,
   );
 }
 
-function Comparativo({ atual, anterior, anoAnterior, rotulo, rotuloAnt, rotuloAno }: { atual: Indicadores; anterior: Indicadores; anoAnterior: Indicadores; rotulo: string; rotuloAnt: string; rotuloAno: string }) {
+function Comparativo({ atual, anterior, ano, rotulo, rotuloAnt, rotuloAno }: { atual: Indicadores; anterior: Indicadores; ano: { inicio: string; fim: string }; rotulo: string; rotuloAnt: string; rotuloAno: string }) {
+  const [aberto, setAberto] = useState(false);
+  const [anoAnterior, setAnoAnterior] = useState<Indicadores | null>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    let vivo = true;
+    setAnoAnterior(null);
+    supabase.rpc('painel_indicadores', { p_inicio: ano.inicio, p_fim: ano.fim }).then((r) => { if (vivo) setAnoAnterior((r.data ?? {}) as Indicadores); });
+    return () => { vivo = false; };
+  }, [aberto, ano.inicio, ano.fim]);
   const v = (i: Indicadores, k: string) => doBanco(i[k] as string);
   const caixa = (i: Indicadores) => v(i, 'recebido') - v(i, 'pago_obras') - v(i, 'pago_empresa');
   const linhas: { rotulo: string; f: (i: Indicadores) => Centavos; custo?: boolean }[] = [
@@ -274,7 +297,7 @@ function Comparativo({ atual, anterior, anoAnterior, rotulo, rotuloAnt, rotuloAn
     return <span className="small" style={{ color: pct === 0 ? undefined : fav ? 'var(--favoravel)' : 'var(--desfavoravel)' }}>{pct > 0 ? '▲' : pct < 0 ? '▼' : ''} {String(Math.abs(pct)).replace('.', ',')}%</span>;
   };
   return (
-    <details className="card section painel-comparativo">
+    <details className="card section painel-comparativo" onToggle={(e) => setAberto((e.target as HTMLDetailsElement).open)}>
       <summary className="card-titulo"><h2>Comparar com períodos anteriores</h2><span className="muted small">{rotulo} × {rotuloAnt} × {rotuloAno}</span></summary>
       <div className="tabela-wrap">
         <table className="tabela">
@@ -285,7 +308,7 @@ function Comparativo({ atual, anterior, anoAnterior, rotulo, rotuloAnt, rotuloAn
                 <td>{l.rotulo}</td>
                 <td className="right num"><b>{formatar(l.f(atual))}</b></td>
                 <td className="right num">{formatar(l.f(anterior))} {delta(l.f(atual), l.f(anterior), l.custo)}</td>
-                <td className="right num">{formatar(l.f(anoAnterior))} {delta(l.f(atual), l.f(anoAnterior), l.custo)}</td>
+                <td className="right num">{anoAnterior ? <>{formatar(l.f(anoAnterior))} {delta(l.f(atual), l.f(anoAnterior), l.custo)}</> : <span className="muted small">…</span>}</td>
               </tr>
             ))}
           </tbody>

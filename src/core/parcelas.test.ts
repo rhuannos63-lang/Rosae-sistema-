@@ -6,7 +6,7 @@ describe('parcelas', () => {
   it('gera mensais com o último dia quando o mês é curto', () => {
     const p = gerarParcelas(100000, 3, '2026-01-31');
     expect(p.map((x) => x.vencimento)).toEqual(['2026-01-31', '2026-02-28', '2026-03-31']);
-    expect(p.map((x) => x.valor)).toEqual([33334, 33333, 33333]);
+    expect(p.map((x) => x.valor)).toEqual([33300, 33300, 33400]);
     expect(validarPlano(100000, p)).toBeNull();
   });
 

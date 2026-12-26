@@ -10,10 +10,11 @@ import { BotaoExcluir } from '../components/Excluir';
 import type { Pessoa } from '../lib/tipos';
 import { useAuth } from '../auth/AuthProvider';
 import { HistoricoParceiro } from './ObraFinanceiro';
+import { pendenciasCadastro } from '../core/cadastro';
 import { avisoDocumento, cnpjValido, digitos, formatarDocumento } from '../core/documentos';
 import { buscarCep, buscarCnpj } from '../lib/brasilapi';
 
-type Filtro = 'todos' | 'cliente' | 'prestador' | 'fornecedor' | 'arquivados';
+type Filtro = 'todos' | 'cliente' | 'prestador' | 'fornecedor' | 'conferir' | 'arquivados';
 
 function papeis(p: Pessoa): string[] {
   return [p.eh_cliente && 'Cliente', p.eh_prestador && 'Parceiro/prestador', p.eh_fornecedor && 'Fornecedor'].filter(Boolean) as string[];
@@ -40,11 +41,13 @@ export function Pessoas() {
       if (filtro === 'cliente' && !p.eh_cliente) return false;
       if (filtro === 'prestador' && !p.eh_prestador) return false;
       if (filtro === 'fornecedor' && !p.eh_fornecedor) return false;
+      if (filtro === 'conferir' && !pendenciasCadastro(p).length) return false;
       if (!b) return true;
       return [p.nome, p.email, p.telefone, p.documento, p.codigo, p.especialidade].some((v) => v?.toLowerCase().includes(b));
     });
   }, [dados, filtro, busca]);
   const { visiveis, resta, mais } = useAosPoucos(lista);
+  const aConferir = useMemo(() => (dados ?? []).filter((p) => pendenciasCadastro(p).length > 0).length, [dados]);
 
   return (
     <>
@@ -71,9 +74,9 @@ export function Pessoas() {
       <div className="card">
         <div className="row" style={{ marginBottom: 12 }}>
           <div className="segmentado" role="group" aria-label="Filtrar">
-            {(['todos', 'cliente', 'prestador', 'fornecedor', 'arquivados'] as Filtro[]).map((f) => (
+            {(['todos', 'cliente', 'prestador', 'fornecedor', 'conferir', 'arquivados'] as Filtro[]).filter((f) => f !== 'conferir' || aConferir > 0 || filtro === 'conferir').map((f) => (
               <button key={f} className={filtro === f ? 'ativo' : ''} onClick={() => setFiltro(f)}>
-                {{ todos: 'Todos', cliente: 'Clientes', prestador: 'Parceiros', fornecedor: 'Fornecedores', arquivados: 'Arquivados' }[f]}
+                {{ todos: 'Todos', cliente: 'Clientes', prestador: 'Parceiros', fornecedor: 'Fornecedores', conferir: `A conferir (${aConferir})`, arquivados: 'Arquivados' }[f]}
               </button>
             ))}
           </div>
@@ -92,13 +95,14 @@ export function Pessoas() {
             <div className="tabela-wrap so-desktop">
               <table className="tabela">
                 <thead>
-                  <tr><th>Nome</th><th>Papéis</th><th>Telefone</th><th>E-mail</th><th>Código</th></tr>
+                  <tr><th>Nome</th><th>Papéis</th><th>CPF/CNPJ</th><th>Telefone</th><th>E-mail</th><th>Código</th></tr>
                 </thead>
                 <tbody>
                   {visiveis.map((p) => (
                     <tr key={p.id} className="clicavel" onClick={() => setEditando(p)}>
                       <td><b>{p.nome}</b>{p.especialidade && <div className="muted small">{p.especialidade}</div>}</td>
                       <td>{papeis(p).map((r) => <span key={r} className="selo" style={{ marginRight: 4 }}>{r}</span>)}</td>
+                      <td className="num">{p.documento ? formatarDocumento(p.documento) : null}{pendenciasCadastro(p).map((x) => <div key={x}><span className="selo alerta">{x}</span></div>)}</td>
                       <td className="num">{p.telefone}</td>
                       <td>{p.email}</td>
                       <td className="muted small">{p.codigo}</td>
@@ -114,6 +118,7 @@ export function Pessoas() {
                   <div>
                     <div className="titulo">{p.nome}</div>
                     <div className="muted small">{papeis(p).join(' · ')}{p.telefone ? ` · ${p.telefone}` : ''}</div>
+                    {pendenciasCadastro(p).length > 0 && <div className="small" style={{ color: 'var(--desfavoravel)' }}>{pendenciasCadastro(p).join(' · ')}</div>}
                   </div>
                 </button>
               ))}

@@ -1,5 +1,6 @@
 // Assistente de IA: conversa no sistema, ligação com o WhatsApp e ajustes.
 // A IA só prepara as gravações; cada uma espera a confirmação da pessoa.
+import { marcarIaPronta } from '../core/departamentos';
 import { useEffect, useRef, useState } from 'react';
 import { supabase, mensagemErro } from '../lib/supabase';
 import { useConsulta, ok } from '../lib/consulta';
@@ -351,7 +352,11 @@ export function Assistente() {
   const [aba, setAba] = useState<'conversa' | 'whatsapp' | 'ligar'>('conversa');
   const [status, setStatus] = useState<Status | null>(null);
   useEffect(() => {
-    chamar<Status>({ acao: 'status' }).then(setStatus).catch(() =>
+    chamar<Status>({ acao: 'status' }).then((st) => {
+      setStatus(st);
+      marcarIaPronta(st.pronto);
+      if (!st.pronto) setAba('ligar'); // sem chave, a conversa não responde: abre direto no passo a passo
+    }).catch(() =>
       setStatus({ claude: false, gemini: false, whatsapp: false, numero: null, webhook: '', pronto: false }));
   }, []);
   return (

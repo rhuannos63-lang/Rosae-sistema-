@@ -12,6 +12,7 @@ import { doBanco, formatar, paraBanco, type Centavos } from '../core/dinheiro';
 import { formatarDataHora, hoje } from '../core/datas';
 import { baixarArquivo, paraCsv } from '../core/exportar';
 import type { Categoria, ContaBancaria, Empresa, Usuario } from '../lib/tipos';
+import { faltasEmpresa, textoFaltas } from '../core/empresa';
 
 type Aba = 'empresa' | 'metas' | 'contas' | 'categorias' | 'usuarios' | 'dados' | 'historico';
 
@@ -81,11 +82,13 @@ function FormEmpresa({ empresa, aoSalvar }: { empresa: Empresa; aoSalvar: () => 
 
   return (
     <form className="card stack" onSubmit={salvar}>
-      <div className="aviso info"><span>Nada aqui é inventado: o que estiver vazio aparece como "a preencher" nos documentos até você informar o dado real.</span></div>
+      {faltasEmpresa(empresa).length > 0
+        ? <div className="aviso"><span><b>Para gerar contrato falta:</b> {textoFaltas(faltasEmpresa(empresa))}. Nada aqui é inventado: o que estiver vazio não vai para documento formal.</span></div>
+        : <div className="aviso ok"><span>Dados completos: contratos e documentos formais podem ser emitidos.</span></div>}
       <div className="grid grid-2">
         {C({ k: 'nome_fantasia', rotulo: 'Nome' })}
         {C({ k: 'razao_social', rotulo: 'Razão social' })}
-        {C({ k: 'cnpj', rotulo: 'CNPJ', dica: 'Quando a ME estiver aberta' })}
+        {C({ k: 'cnpj', rotulo: 'CNPJ ou CPF', dica: 'Enquanto a ME não abre, o seu CPF. Vai no contrato como documento da contratada' })}
         {C({ k: 'data_inicio_cnpj', rotulo: 'Início das atividades do CNPJ', tipo: 'date', dica: 'Antes desta data, lançamentos contam como período pessoa física' })}
         {C({ k: 'responsavel_tecnico', rotulo: 'Responsável técnico' })}
         <label className="campo">

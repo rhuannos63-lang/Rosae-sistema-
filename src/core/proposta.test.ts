@@ -61,15 +61,15 @@ describe('pendências antes de emitir', () => {
 describe('condições de pagamento', () => {
   it('entrada e parcelas somam exatamente', () => {
     const p = sugerirPagamento(100000, 'entrada_parcelas', 3);
-    expect(p.map((x) => x.valor)).toEqual([300, 233.34, 233.33, 233.33]);
+    expect(p.map((x) => x.valor)).toEqual([300, 233, 233, 234]);
   });
   it('por etapas usa os percentuais', () => {
     const p = sugerirPagamento(123456, 'etapas', 0, [{ nome: 'A', percentual: 30 }, { nome: 'B', percentual: 70 }]);
     expect(p.reduce((s, x) => s + Math.round(x.valor * 100), 0)).toBe(123456);
-    expect(p[0].valor).toBe(370.37);
+    expect(p[0].valor).toBe(370);
   });
   it('mensal divide igualmente', () => {
-    expect(sugerirPagamento(1000, 'mensal', 3).map((x) => x.valor)).toEqual([3.34, 3.33, 3.33]);
+    expect(sugerirPagamento(1000, 'mensal', 3).map((x) => x.valor)).toEqual([3, 3, 4]);
   });
 });
 
