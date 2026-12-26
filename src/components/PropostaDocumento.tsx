@@ -309,7 +309,7 @@ export function PropostaDocumento({ d, edicao, escolha, pdf }: { d: DadosDocumen
             <div><Icone nome="financeiro" /><span>Investimento</span><b className="num">{formatar(total)}</b><small>{[principal && `pacote ${principal.nome}`, textoParcelamento(c)].filter(Boolean).join(' · ')}</small></div>
             <div><Icone nome="calendario" /><span>Prazo</span><b>{c.prazo_total_dias ? `${c.prazo_total_dias} dias` : '—'}</b><small>{c.etapas.length} etapas</small></div>
             <div><Icone nome="documento" /><span>Você recebe</span><b>{(c.entregaveis ?? []).length || c.inclusoes.length}</b><small>{(c.entregaveis ?? []).length ? 'entregáveis' : 'itens inclusos'}</small></div>
-            <div><Icone nome="check" /><span>Responsável técnico</span><b className="resumo-nome">{d.empresa?.responsavel ?? 'Engenheiro ROSAE'}</b><small>com ART</small></div>
+            <div><Icone nome="check" /><span>Responsável técnico</span><b className="resumo-nome">{d.empresa?.responsavel ?? 'Engenheiro ROSAE'}</b><small>{c.exclusoes.some((x) => /\bART\b/.test(x)) ? 'acompanha o serviço' : 'com ART'}</small></div>
           </div>
         </div>
       ),
